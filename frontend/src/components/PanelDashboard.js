@@ -4,10 +4,13 @@
  * tipografia refinada e consistência visual em todas as seções.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { LAYOUTS, resolveLayout, normalizeSections, sectionSpan, resolveDesign, sectionTreatment } from '../panelModel';
+import './PanelDashboard.css';
+import './PanelIdentity.css';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  ComposedChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis
 } from 'recharts';
 import {
@@ -44,7 +47,7 @@ const safeRender = (val) => {
 
 const formatValue = (val, unit) => {
   if (val == null) return 'N/A';
-  const num = parseFloat(val);
+  const num = typeof val === 'number' ? val : NaN;
   if (!isNaN(num)) {
     if (Math.abs(num) >= 1000000) return `${(num / 1000000).toFixed(1)}M${unit || ''}`;
     if (Math.abs(num) >= 1000) return `${(num / 1000).toFixed(1)}K${unit || ''}`;
@@ -73,72 +76,14 @@ const scoreColor = (val) => {
 };
 
 /* Animated background orbs */
-const AnimatedBackground = ({ theme }) => {
-  const { colors } = theme;
-  const [time, setTime] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => setTime(t => (t + 1) % 360), 50);
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
-      {/* Gradient mesh */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: `
-          radial-gradient(ellipse at ${20 + Math.sin(time * 0.01) * 10}% ${30 + Math.cos(time * 0.015) * 10}%, ${colors.primary}12 0%, transparent 50%),
-          radial-gradient(ellipse at ${70 + Math.cos(time * 0.012) * 10}% ${60 + Math.sin(time * 0.008) * 10}%, ${colors.secondary}10 0%, transparent 50%),
-          radial-gradient(ellipse at ${50 + Math.sin(time * 0.009) * 15}% ${80 + Math.cos(time * 0.013) * 10}%, ${colors.accent}08 0%, transparent 40%)
-        `,
-        transition: 'background 2s ease',
-      }} />
-      {/* Floating orbs */}
-      <div style={{
-        position: 'absolute', width: 300, height: 300, borderRadius: '50%',
-        background: `radial-gradient(circle, ${colors.primary}08, transparent 70%)`,
-        top: `${10 + Math.sin(time * 0.02) * 5}%`, left: `${5 + Math.cos(time * 0.015) * 8}%`,
-        filter: 'blur(40px)', animation: 'float-slow 20s ease-in-out infinite',
-      }} />
-      <div style={{
-        position: 'absolute', width: 250, height: 250, borderRadius: '50%',
-        background: `radial-gradient(circle, ${colors.secondary}08, transparent 70%)`,
-        top: `${60 + Math.cos(time * 0.018) * 5}%`, right: `${10 + Math.sin(time * 0.012) * 8}%`,
-        filter: 'blur(50px)', animation: 'float-slow 25s ease-in-out infinite reverse',
-      }} />
-      <div style={{
-        position: 'absolute', width: 200, height: 200, borderRadius: '50%',
-        background: `radial-gradient(circle, ${colors.accent}06, transparent 70%)`,
-        bottom: `${15 + Math.sin(time * 0.022) * 5}%`, left: `${40 + Math.cos(time * 0.01) * 10}%`,
-        filter: 'blur(35px)', animation: 'float-slow 30s ease-in-out infinite',
-      }} />
-      {/* Noise texture */}
-      <div style={{
-        position: 'absolute', inset: 0, opacity: 0.03,
-        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
-        backgroundSize: 256,
-      }} />
-    </div>
-  );
-};
+const AnimatedBackground = () => <div className="panel-atmosphere" aria-hidden="true" />;
 
 /* ─── Card base ───────────────────────────────────────────────────────────── */
 
 const premiumCard = (theme, extra = {}) => ({
-  position: 'relative',
-  overflow: 'hidden',
-  background: `linear-gradient(135deg, ${theme.colors.surface}, ${theme.colors.surfaceHover})`,
-  border: `1px solid ${theme.colors.border}`,
-  borderRadius: theme.cardStyle.borderRadius,
-  backdropFilter: theme.cardStyle.backdropFilter || 'blur(12px)',
-  boxShadow: `
-    0 4px 16px rgba(0, 0, 0, ${theme.name === 'mono' ? 0.1 : 0.2}),
-    0 1px 3px rgba(0, 0, 0, 0.1),
-    ${theme.glowEffect ? `inset 0 1px 0 ${theme.colors.primary}20` : 'none'}
-  `,
-  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-  ...extra,
+  position: 'relative', overflow: 'hidden', background: theme.colors.surface,
+  border: `1px solid ${theme.colors.border}`, borderRadius: theme.cardStyle.borderRadius,
+  boxShadow: '0 8px 30px rgba(0,0,0,0.06)', ...extra,
 });
 
 /* Gradient border accent */
@@ -216,14 +161,14 @@ const SectionWrapper = ({ theme, section, children }) => {
     matrix: <Grid3X3 size={18} />,
   };
   return (
-    <div style={{
+    <div className="panel-card" data-type={type} style={{
       ...premiumCard(theme),
       padding: theme.name === 'mono' || theme.name === 'retro' ? '16px 20px' : '24px 28px',
       marginBottom: 20,
     }}>
       {gradientAccent(theme, 'top', 3)}
       {sectionHeader(theme, iconMap[type], title)}
-      {sectionDivider(theme)}
+
       {children}
     </div>
   );
@@ -231,8 +176,7 @@ const SectionWrapper = ({ theme, section, children }) => {
 
 /* ─── Custom Chart Tooltip ──────────────────────────────────────────────── */
 
-const ChartTooltip = ({ theme }) => (props) => {
-  const { active, payload } = props;
+const ChartTooltip = ({ theme, active, payload }) => {
   if (!active || !payload || !payload.length) return null;
   const data = payload[0].payload;
   return (
@@ -281,134 +225,85 @@ const KPITooltip = ({ theme }) => (props) => {
 /* ─── Main Dashboard ────────────────────────────────────────────────────── */
 
 export default function PanelDashboard({ panels, document, theme }) {
-  const {
-    title, subtitle, panel_type = 'full-dashboard',
-    sections = [], chart_data = [], kpi_data = [],
-    table_data = [], comparison_data = [], metadata = {}
-  } = panels;
+  const sections = useMemo(() => normalizeSections(panels), [panels]);
+  const design = useMemo(() => resolveDesign(panels), [panels]);
+  const designClasses = design ? Object.entries(design).map(([key, value]) => `design-${key}-${value}`).join(" ") : "";
+  const [layout, setLayout] = useState(() => resolveLayout(panels));
+  const [activeSection, setActiveSection] = useState('');
   const chartColors = generateChartColors(theme);
   const tColors = trendColorMap(theme);
-
+  const [readingProgress, setReadingProgress] = useState(0);
+  useEffect(() => { setLayout(resolveLayout(panels)); }, [panels]);
+  useEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting);
+      if (visible.length) setActiveSection(visible[0].target.id);
+    }, { rootMargin: '-15% 0px -55% 0px' });
+    sections.forEach(section => {
+      const element = window.document.getElementById(section.id);
+      if (element) observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, [sections, layout]);
+  useEffect(() => {
+    const update = () => {
+      const height = window.document.documentElement.scrollHeight - window.innerHeight;
+      setReadingProgress(height > 0 ? Math.min(100, window.scrollY / height * 100) : 100);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [layout, sections]);
+  const lead = panels.introduction || panels.subtitle;
+  const takeaway = panels.key_takeaway;
+  const light = ['Corporate Clean', 'Arctic Ice', 'Pastel', 'Mono', 'Desert Sand', 'Vintage', 'Health Wellness'].includes(theme.name);
   return (
-    <div style={{
-      position: 'relative',
-      minHeight: '100vh',
-      background: theme.colors.background,
-      color: theme.colors.text,
+    <article id="panel-top" className={`panel-experience layout-${layout} ${light ? 'panel-light' : 'panel-dark'} ${designClasses}`}  style={{
+      '--panel-primary': theme.colors.primary, '--panel-accent': theme.colors.accent,
+      '--panel-secondary': theme.colors.secondary, '--panel-bg': theme.colors.background,
+      '--panel-surface': theme.colors.surface, '--panel-text': theme.colors.text,
+      '--panel-muted': theme.colors.textMuted, '--panel-border': theme.colors.border,
+      '--panel-radius': theme.cardStyle.borderRadius,
     }}>
-      <AnimatedBackground theme={theme} />
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1400, margin: '0 auto', padding: '24px 28px' }}>
-
-        {/* ─── Header ─── */}
-        <div style={{
-          position: 'relative',
-          background: `linear-gradient(135deg, ${theme.colors.primary}08, ${theme.colors.secondary}08, ${theme.colors.accent}05)`,
-          border: `1px solid ${theme.colors.border}60`,
-          borderRadius: theme.cardStyle.borderRadius,
-          padding: theme.name === 'mono' || theme.name === 'retro' ? '20px 24px' : '28px 32px',
-          marginBottom: 28,
-          overflow: 'hidden',
-        }}>
-          {gradientAccent(theme, 'top', 4)}
-          {/* Decorative corner */}
-          <div style={{
-            position: 'absolute', top: 0, right: 0, width: 200, height: 200,
-            background: `radial-gradient(circle at top right, ${theme.colors.primary}06, transparent 70%)`,
-            pointerEvents: 'none',
-          }} />
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 20 }}>
-            <div style={{ flex: 1, minWidth: 280 }}>
-              {/* Type badge */}
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                <div style={{
-                  padding: '4px 10px',
-                  background: `${theme.colors.primary}20`,
-                  border: `1px solid ${theme.colors.primary}30`,
-                  borderRadius: 20,
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: theme.colors.primary,
-                  textTransform: 'uppercase',
-                  letterSpacing: '1.2px',
-                }}>
-                  <Sparkles size={10} style={{ marginRight: 3 }} />
-                  {panel_type?.replace(/-/g, ' ').toUpperCase()}
-                </div>
-                <span style={{ fontSize: 11, color: theme.colors.textMuted }}>• Documento analisado</span>
-              </div>
-              {/* Title */}
-              <h2 style={{
-                fontSize: 30, fontWeight: 800, margin: '0 0 6px 0',
-                letterSpacing: '-0.8px', lineHeight: 1.2,
-                background: theme.headerGradient,
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}>
-                {title}
-              </h2>
-              {/* Subtitle */}
-              {subtitle && (
-                <p style={{ fontSize: 14, color: theme.colors.textMuted, margin: 0, lineHeight: 1.6, maxWidth: 600 }}>
-                  {safeRender(subtitle)}
-                </p>
-              )}
-            </div>
-            {/* Meta info */}
-            <div style={{ textAlign: 'right', minWidth: 140 }}>
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8,
-                justifyContent: 'flex-end',
-              }}>
-                <Calendar size={14} color={theme.colors.textMuted} />
-                <span style={{ fontSize: 12, color: theme.colors.textMuted }}>Processado em</span>
-              </div>
-              <div style={{
-                fontSize: 15, fontWeight: 700, color: theme.colors.text,
-                background: `${theme.colors.primary}12`,
-                padding: '8px 14px',
-                borderRadius: '8px',
-                border: `1px solid ${theme.colors.primary}20`,
-              }}>
-                {document?.processedAt || '—'}
-              </div>
-              {/* Quick stats */}
-              {sections.length > 0 && (
-                <div style={{
-                  display: 'flex', gap: 4, marginTop: 10, justifyContent: 'flex-end'
-                }}>
-                  {[...new Set(sections.map(s => s.type))].map((t, i) => (
-                    <div key={i} style={{
-                      width: 8, height: 8, borderRadius: '50%',
-                      background: chartColors[i % chartColors.length],
-                      opacity: 0.7,
-                    }} title={t} />
-                  ))}
-                </div>
-              )}
-            </div>
+      <AnimatedBackground />
+      <div className="panel-reading-track" aria-hidden="true"><span style={{ width: `${readingProgress}%` }} /></div>
+      <div className="panel-content">
+        <header className="panel-hero">
+          <div className="panel-hero-main">
+            <div className="panel-eyebrow"><span className="panel-edition">{LAYOUTS[layout].label}</span><span>{theme.name}</span></div>
+            <h1>{safeRender(panels.title)}</h1>
+            {lead && <p className="panel-lead">{safeRender(lead)}</p>}
+            <div className="panel-document-meta"><FileText size={15} /><span>{document?.name || 'Documento analisado'}</span><span>{document?.processedAt}</span></div>
+            {sections.length > 0 && <a className="panel-start" href={`#${sections[0].id}`}>Explorar análise</a>}
           </div>
+          <aside className="panel-cover-note">
+            <span className="panel-note-label">{takeaway ? 'O que merece atenção' : 'Nesta análise'}</span>
+            {takeaway ? <p>{safeRender(takeaway)}</p> : <ul>{sections.slice(0, 3).map(section => <li key={section.id}>{section.title || section.type}</li>)}</ul>}
+            <div className="panel-note-footer"><span>{sections.length} seções</span><span>Leitura interativa</span></div>
+          </aside>
+        </header>
+        <div className="panel-toolbar">
+          <p>{LAYOUTS[layout].description}</p>
+          <label className="panel-layout-control">Composição
+            <span><select value={layout} onChange={event => setLayout(event.target.value)} aria-label="Composição do painel">
+              {Object.entries(LAYOUTS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
+            </select><ChevronRight size={14} aria-hidden="true" /></span>
+          </label>
         </div>
-
-        {/* ─── Seções ─── */}
-        {sections.length > 0 ? (
-          <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} />
-        ) : (
-          <FallbackView panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} />
-        )}
-
-        {/* ─── Footer ─── */}
-        <div style={{
-          textAlign: 'center', padding: '20px 0 0',
-          borderTop: `1px solid ${theme.colors.border}40`,
-          marginTop: 20,
-        }}>
-          <span style={{ fontSize: 11, color: theme.colors.textMuted, opacity: 0.6 }}>
-            Painel gerado automaticamente • {new Date().getFullYear()}
-          </span>
+        <div className="panel-body">
+          {sections.length > 0 && <nav className="panel-navigation" aria-label="Seções da análise">
+            <span className="panel-nav-label">Explore o documento</span>
+            {sections.map(section => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => setActiveSection(section.id)}>{section.title || section.type}</a>)}
+          </nav>}
+          {sections.length > 0
+            ? <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} layout={layout} design={design} />
+            : <FallbackView panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} />}
         </div>
+        <footer className="panel-footer"><span>{document?.name || 'Análise do documento'}</span><span>Gerado com IA · Confira os dados na fonte</span><a href="#panel-top">Voltar ao início</a></footer>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -517,7 +412,7 @@ function KPISection({ section, data }) {
                   }}>
                     {trendIcons[trend]}
                     <span style={{ fontSize: 10, color: trendColor, fontWeight: 600 }}>
-                      {trend === 'up' ? '+2.3%' : trend === 'down' ? '-1.8%' : '0.0%'}
+                      {safeRender(kpi.trendValue || ({ up: 'Em alta', down: 'Em queda', stable: 'Estável' }[trend] || trend))}
                     </span>
                   </div>
                 )}
@@ -535,20 +430,8 @@ function KPISection({ section, data }) {
                   {safeRender(kpi.context)}
                 </p>
               )}
-              {/* Sparkline simulation */}
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 24, marginTop: 2 }}>
-                {[...Array(12)].map((_, j) => {
-                  const h = 20 + Math.sin((i * 3 + j) * 0.8 + kpi.value * 0.01) * 30 + Math.random() * 20;
-                  return (
-                    <div key={j} style={{
-                      flex: 1, height: `${Math.min(h, 100)}%`,
-                      background: `linear-gradient(to top, ${color}40, ${color}80)`,
-                      borderRadius: 2,
-                      transition: 'height 0.3s ease',
-                    }} />
-                  );
-                })}
-              </div>
+              {kpi.target != null && <div className="panel-kpi-target">Meta: {safeRender(kpi.target)}</div>}
+
             </div>
           );
         })}
@@ -572,7 +455,7 @@ function ChartSection({ section, data }) {
 
   const chartKeys = Object.keys(chartData[0] || {});
   const xKey = chartKeys.find(k => k !== 'value' && k !== 'values') || chartKeys[0];
-  const yKeys = chartKeys.filter(k => k !== xKey);
+  const yKeys = chartKeys.filter(k => k !== xKey && chartData.some(row => typeof row[k] === 'number'));
 
   const commonProps = {
     margin: { top: 20, right: 20, bottom: 20, left: 20 },
@@ -583,7 +466,7 @@ function ChartSection({ section, data }) {
       <div style={{ height: 320 }}>
         <ResponsiveContainer width="100%" height="100%">
           {isLine || isArea ? (
-            <LineChart data={chartData} {...commonProps}>
+            <ComposedChart data={chartData} {...commonProps}>
               <defs>
                 {yKeys.map((key, i) => (
                   <linearGradient key={key} id={`gradient-${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -610,7 +493,7 @@ function ChartSection({ section, data }) {
                   />
                 </React.Fragment>
               ))}
-            </LineChart>
+            </ComposedChart>
           ) : (
             <BarChart data={chartData} {...commonProps}>
               <CartesianGrid strokeDasharray="3 3" stroke={theme.colors.border} opacity={0.5} />
@@ -713,7 +596,7 @@ function TableSection({ section, data }) {
                     color: theme.colors.text,
                     borderBottom: `1px solid ${theme.colors.border}20`,
                   }}>
-                    {safeRender(row[h] || '')}
+                    {safeRender(row[h] ?? '')}
                   </td>
                 ))}
               </tr>
@@ -875,7 +758,7 @@ function ScorecardSection({ section, data }) {
         gap: 16,
       }}>
         {scores.map((s, i) => {
-          const val = parseInt(String(s.value).replace(/[^0-9]/g, '')) || 0;
+          const val = Math.max(0, Math.min(100, parseFloat(s.value) || 0));
           const sc = scoreColor(val);
           const circumference = 2 * Math.PI * 40;
           const offset = circumference - (val / 100) * circumference;
@@ -1116,9 +999,9 @@ function GaugeSection({ section, data }) {
         gap: 20,
       }}>
         {gauges.map((g, i) => {
-          const val = parseFloat(g.value) || 0;
+          const val = Math.max(0, Math.min(100, parseFloat(g.value) || 0));
           const color = scoreColor(val);
-          const circumference = Math.PI * 80;
+          const circumference = Math.PI * 60;
           const offset = circumference - (val / 100) * circumference;
 
           return (
@@ -1266,7 +1149,8 @@ function ListSection({ section, data }) {
               <Check size={12} color={theme.colors.accent} />
             </div>
             <span style={{ fontSize: 13, color: theme.colors.text, lineHeight: 1.6 }}>
-              {safeRender(item.label || item.text || item.name || item)}
+              {safeRender(item.text || item.label || item.name || item)}
+              {item.description && <span className="panel-list-description">{safeRender(item.description)}</span>}
             </span>
           </div>
         ))}
@@ -1348,26 +1232,17 @@ function FallbackSection({ section, data }) {
 
 /* ─── Dynamic Grid Renderer ────────────────────────────────────────────── */
 
-function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap }) {
+function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap, layout, design }) {
   const { chart_data = [], kpi_data = [], table_data = [], comparison_data = [] } = panels;
   const gridData = { chartColors, theme, trendColorMap, chart_data, kpi_data, table_data, comparison_data };
-
-  return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(2, 1fr)',
-      gap: 20,
-    }}>
-      {sections.map((section, idx) => {
-        const isFull = section.colspan === 2 || section.size === 'full';
-        return (
-          <div key={idx} style={{ gridColumn: isFull ? 'span 2' : 'span 1' }}>
-            <SectionRenderer section={section} data={gridData} />
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <div className="panel-grid">
+    {sections.map((section, index) => <section id={section.id} key={section.id}
+      className={`panel-section span-${sectionSpan(section, index, layout, design)} treatment-${sectionTreatment(section, index, design)}`} aria-label={section.title || section.type}>
+      {section.takeaway && <p className="panel-section-takeaway">{safeRender(section.takeaway)}</p>}
+      <SectionRenderer section={section} data={gridData} />
+      {section.content?.description && <p className="panel-section-caption">{safeRender(section.content.description)}</p>}
+    </section>)}
+  </div>;
 }
 
 /* ─── Fallback View (legacy structure) ─────────────────────────────────── */
@@ -1404,7 +1279,7 @@ function FallbackView({ panels, chartColors, theme, trendColorMap }) {
       {table_data.length > 0 && (
         <TableSection
           section={{ content: { data: table_data }, title: 'Dados detalhados' }}
-          data={{ theme, table_data, table_data }}
+          data={{ theme, table_data }}
         />
       )}
 
