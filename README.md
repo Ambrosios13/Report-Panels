@@ -1,286 +1,319 @@
-# 🧠 LLM Panel Builder
+# LLM Panel Builder
 
-**Painéis visuais automáticos criados a partir de documentos usando IA local.**
+Transforme documentos em painéis com indicadores, gráficos, tabelas e narrativas, usando uma API de IA compatível com OpenAI. Cada geração recebe uma direção visual própria, com composição, tema, tipografia e organização da leitura.
 
-Transforme qualquer documento (PDF, DOCX, TXT, CSV, JSON) em dashboards visuais com KPIs, gráficos e insights — tudo processado localmente com Ollama.
+## Origem do projeto
 
----
+**A geração inicial do código foi realizada localmente em uma NVIDIA DGX Spark, com GB10 Grace Blackwell, usando o Qwen 3.6 35B A3B.**
 
-## 📸 Screenshots
+Toda a implementação que antecede as intervenções do Codex foi produzida com esse modelo nesse ambiente local, conforme o histórico informado pelo autor do projeto. Isso inclui a base da aplicação, a integração com o modelo e o sistema de painéis e temas que serviu de ponto de partida para as melhorias posteriores.
 
+A evolução posterior, realizada com assistência do **OpenAI Codex**, incluiu o refinamento visual, novas composições, navegação entre seções, compatibilidade entre formatos de dados, identidades visuais persistidas por geração e testes automatizados dessas funcionalidades.
+
+Esse registro descreve **como o software foi desenvolvido**. Para gerar painéis durante o uso, a aplicação chama o servidor configurado em `OPENAI_API_BASE`; ele pode estar na própria máquina ou em outro servidor da rede. A DGX Spark não é um requisito para executar o frontend e o backend.
+
+## Recursos atuais
+
+- Upload de **PDF, DOCX, TXT, CSV e JSON**.
+- Análise do texto por um modelo servido por API compatível com OpenAI, como vLLM.
+- **16 tipos de seção:** narrativa, KPIs, gráficos, pizza/rosca, tabela, comparação, linha do tempo, scorecard, estatísticas, funil, pirâmide, medidor, radar, citação, lista e matriz.
+- **8 composições**, com hierarquia e distribuição de conteúdo diferentes.
+- Catálogo de **20 temas**, além do tema padrão de fallback.
+- Navegação entre seções, indicação da posição de leitura e seletor de composição sem nova chamada à IA.
+- Layout responsivo e suporte à preferência por movimento reduzido.
+- Resultados JSON salvos em disco, com rotas para consulta e listagem.
+
+### Composições e identidade visual
+
+| Composição | Identificador | Organização |
+| --- | --- | --- |
+| Visão executiva | `executive` | Síntese, indicadores e evidências para decisão |
+| Relatório editorial | `editorial` | Narrativa com blocos amplos e conteúdos laterais |
+| Exploração de dados | `analytical` | Ênfase nos gráficos e comparações |
+| Jornada | `journey` | Leitura sequencial por etapas |
+| Mosaico de descobertas | `mosaic` | Alternância de blocos largos e compactos |
+| Galeria de insights | `gallery` | Descobertas apresentadas em pares |
+| Em foco | `spotlight` | Evidência inicial em destaque e aprofundamentos |
+| Caderno de análise | `ledger` | Seções em faixas para comparação e consulta |
+
+Antes da chamada ao modelo, o backend escolhe uma direção de arte em `backend/panel_design.py`. Ela combina família visual, composição, tema, tipografia, abertura, superfície dos cartões, espaçamento, navegação, decoração e ritmo dos blocos.
+
+O catálogo atual permite **13.824 combinações teóricas**. A seleção evita as três famílias mais recentes, consultando resultados salvos e reservas de gerações no processo atual. Não há promessa de combinações inéditas para sempre.
+
+A direção é enviada ao modelo para orientar a organização do conteúdo e também aplicada pelo backend ao resultado. Assim, a variedade visual não depende apenas da preferência do modelo por um determinado estilo.
+
+- **Gerar novamente** o mesmo arquivo recebe uma nova identidade visual; o conteúdo também pode variar conforme a resposta da IA.
+- **Recuperar um resultado salvo** preserva sua identidade em `panels.design`.
+- **Trocar a composição na interface** reorganiza o painel em memória, sem chamar o modelo e sem regravar o resultado salvo.
+
+## Como funciona
+
+```mermaid
+flowchart TD
+    A[Upload no React] --> B[FastAPI recebe e salva o arquivo temporariamente]
+    B --> C[Extração de texto e metadados]
+    C --> D[Seleção da direção visual]
+    D --> E[Prompt com conteúdo e direção de arte]
+    E --> F[API de IA compatível com OpenAI]
+    F --> G[Extração do JSON e validação com Pydantic]
+    G --> H[Persistência do resultado e da identidade visual]
+    H --> I[Normalização dos dados no frontend]
+    I --> J[Renderização das seções com React e Recharts]
 ```
-┌─────────────────────────────────────────────┐
-│  🧠 LLM Panel Builder                       │
-│  ┌─────────────────────────────────────┐    │
-│  │   📄 Arraste seu documento aqui      │    │
-│  │   PDF, DOCX, TXT, CSV, JSON         │    │
-│  └─────────────────────────────────────┘    │
-│                                              │
-│  🔍 Análise com IA    📊 Painéis Visuais    │
-│  💡 Insights            Dados Acionáveis    │
-└─────────────────────────────────────────────┘
 
-Após upload → Dashboard com:
-├── 📋 Resumo Executivo
-├── 📈 KPIs com indicadores
-├── 📊 Gráficos (barras, linhas, pizza, área)
-├── 📋 Tabelas detalhadas
-└── ⚡ Insights & Conclusões
-```
+O processamento ocorre em uma única requisição HTTP. O arquivo original é removido ao final; o resultado fica salvo em `processed/{document_id}.json`.
 
----
+O caminho `processed/` é relativo ao diretório de execução do backend. Iniciando pelos comandos abaixo ou por `start.bat`, os resultados ficam em `backend/processed/`.
 
-## 🚀 Instalação Rápida
+## Instalação e execução
 
 ### Requisitos
 
-- **[Ollama](https://ollama.com)** instalado e rodando
-- **[Python 3.10+](https://python.org)**
-- **[Node.js 18+](https://nodejs.org)**
+- Python 3.10 ou superior.
+- Node.js 18 ou superior, com npm.
+- Acesso a um servidor de inferência com API compatível com OpenAI e um modelo disponível.
 
-### Passo 1 — Instalar Ollama e modelo
+O projeto não instala nem inicia o servidor de inferência. Não é necessário instalar Ollama para seguir a configuração atual.
 
-```bash
-# Baixar Ollama (se não tiver)
-# https://ollama.com
+### Windows: instalação com os scripts
 
-# Baixar o modelo (recomendado: llama3.1 para bom equilíbrio velocidade/qualidade)
-ollama pull llama3.1
+Na raiz do projeto, usando PowerShell:
 
-# Verificar se está rodando
-curl http://localhost:11434
+```powershell
+.\setup.bat
 ```
 
-### Passo 2 — Backend
+O script prepara o ambiente virtual, instala dependências e copia `backend/.env.example` para `backend/.env` se o arquivo ainda não existir. Ajuste o `.env` para o seu servidor antes de iniciar:
 
-```bash
+```powershell
+.\start.bat
+```
+
+O script abre os terminais do backend e do frontend. Os endereços padrão são:
+
+| Serviço | Endereço |
+| --- | --- |
+| Interface | http://localhost:3000 |
+| Backend | http://localhost:8000 |
+| Documentação da API | http://localhost:8000/docs |
+
+### Windows: instalação manual
+
+Backend, em um terminal PowerShell:
+
+```powershell
 cd backend
-
-# Criar ambiente virtual
 python -m venv venv
-venv\Scripts\activate        # Windows
-# source venv/bin/activate   # Linux/Mac
-
-# Instalar dependências
-pip install -r requirements.txt
-
-# Configurar (opcional)
-copy .env.example .env       # Windows
-# cp .env.example .env       # Linux/Mac
-# Editar .env se necessário
-
-# Iniciar servidor
-python main.py
-# API rodando em http://localhost:8000
-# Docs interativos em http://localhost:8000/docs
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Edite .env antes de iniciar.
+.\venv\Scripts\python.exe -X utf8 main.py
 ```
 
-### Passo 3 — Frontend
+Frontend, em outro terminal, a partir da raiz do projeto:
 
-```bash
+```powershell
 cd frontend
-
-# Instalar dependências
-npm install
-
-# Iniciar development server
+npm ci
 npm start
-# Browser abre em http://localhost:3000
 ```
 
----
+Em Linux/macOS, use `python3 -m venv venv`, `venv/bin/python -m pip install -r requirements.txt` e `venv/bin/python -X utf8 main.py` no diretório `backend`. Copie `.env.example` para `.env` na primeira configuração. Os comandos npm são os mesmos.
 
-## 📁 Estrutura do Projeto
+## Configuração
 
-```
-LLM Panels/
-├── backend/
-│   ├── main.py              # API FastAPI + processamento LLM
-│   ├── requirements.txt     # Dependências Python
-│   ├── .env.example         # Configurações
-│   └── processed/           # Documentos e resultados (gerado auto)
-└── frontend/
-    ├── package.json
-    ├── public/
-    │   └── index.html
-    └── src/
-        ├── index.js
-        ├── index.css
-        ├── App.js                    # Upload + navegação
-        └── components/
-            └── PanelDashboard.js     # Painéis visuais
-```
-
----
-
-## 🔄 Como Funciona
-
-```
-1. Upload do Documento
-   ↓
-2. Extração de Texto (PDF/DOCX/TXT/CSV/JSON)
-   ↓
-3. Prompt para LLM Local (Ollama)
-   ↓
-4. Análise e Extração Estruturada
-   ↓
-5. Resposta JSON (KPIs, Gráficos, Tabelas, Insights)
-   ↓
-6. Renderização dos Painéis Visuais
-```
-
-### Pipeline Detalhado
-
-| Etapa | Descrição |
-|-------|-----------|
-| **Upload** | Arraste ou selecione o arquivo na interface web |
-| **Extração** | Texto extraído automaticamente (PDF, DOCX, TXT, CSV) |
-| **Prompt Engineering** | Conteúdo é estruturado em prompt otimizado |
-| **LLM Inference** | Modelo local (Ollama) processa e extrai dados |
-| **Parse JSON** | Resposta é parseada em estrutura de painel |
-| **Renderização** | Recharts renderiza gráficos e componentes visuais |
-
----
-
-## 🎯 O que o LLM Extrai
-
-| Tipo | Exemplo |
-|------|---------|
-| **KPIs** | Vendas: R$ 150K, Crescimento: +12%, Clientes: 1.2K |
-| **Gráficos de Barra** | Vendas por mês, Produtos por categoria |
-| **Gráficos de Linha** | Evolução temporal, Tendências |
-| **Gráficos de Pizza** | Participação de mercado, Distribuição |
-| **Gráficos de Área** | Acumulado ao longo do tempo |
-| **Tabelas** | Dados detalhados, Listagens |
-| **Insights** | Conclusões e recomendações automáticas |
-| **Metadados** | Contagem de páginas, palavras, tempo de processamento |
-
----
-
-## ⚙️ Personalização
-
-### Configuração do Modelo
-
-O modelo configurado por padrão:
-
-| Configuração | Valor |
-|--------------|-------|
-| **Modelo** | `nvidia/Qwen3.6-35B-A3B-NVFP4` |
-| **API URL** | `http://ia.phcnet.usp.br:8000/v1` |
-| **Interface** | OpenAI-compatible |
-
-Para mudar, edite `backend/.env`:
-
-### Alterar porta do backend
+As configurações de inferência e do servidor ficam em `backend/.env`. O arquivo `.env.example` contém estes valores de referência:
 
 ```env
-PORT=9000
+OPENAI_API_BASE=http://ia.phcnet.usp.br:8000/v1
+OPENAI_API_KEY=fake-key-vllm-local
+LLM_MODEL=nvidia/Qwen3.6-35B-A3B-NVFP4
+HOST=0.0.0.0
+PORT=8000
 ```
 
-### Customizar o prompt do sistema
+O endereço acima é o endpoint configurado no projeto; use um servidor acessível no seu ambiente. `OPENAI_API_KEY` deve corresponder à autenticação exigida por ele. O valor de exemplo é um placeholder.
 
-Edite `SYSTEM_PROMPT` em `backend/main.py` para ajustar o que o LLM extrai.
+O identificador `nvidia/Qwen3.6-35B-A3B-NVFP4` é o modelo configurado para inferência na aplicação. O crédito da geração inicial do código está registrado separadamente em **Origem do projeto**.
 
----
-
-### Mudar API/Modelo
-
-Edite `backend/.env`:
+Para mudar o endereço usado pelo navegador, crie `frontend/.env`:
 
 ```env
-OPENAI_API_BASE=http://seu-servidor:8000/v1
-LLM_MODEL=outro-modelo
+REACT_APP_API_URL=http://localhost:8000
 ```
 
----
+Reinicie o frontend após mudar essa variável. Se alterar `PORT` no backend, atualize também o endereço do frontend. As requisições usam `REACT_APP_API_URL` diretamente; o campo `proxy` de `package.json` não substitui essa configuração.
 
-## 🐛 Troubleshooting
+O frontend aguarda até **5 minutos** pela resposta. O limite está em `handleFileUpload()`, em `frontend/src/App.js`.
 
-| Problema | Solução |
-|----------|---------|  
-| API não conectada | Verifique se `http://ia.phcnet.usp.br:8000/v1` está acessível |
-| Erro de token/autorização | Verifique `OPENAI_API_KEY` no `.env` |
-| Tempo limite no upload | Aumente `timeout` no `axios` do frontend |
-| Gráficos não aparecem | Verifique se os dados têm formato correto |
-| Erro de CORS | Backend já possui CORS habilitado para `*` |
+## Estrutura e pontos de extensão
 
----
-
-## 📡 API Endpoints
-
-| Rota | Método | Descrição |
-|------|--------|-----------|  
-| `/` | GET | Info do serviço |
-| `/health` | GET | Status + conectividade vLLM |
-| `/api/documents/process` | POST | Upload e processamento |
-| `/api/documents/{id}/result` | GET | Recupera resultado salvo |
-| `/api/documents` | GET | Lista documentos processados |
-| `/docs` | GET | Docs interativos (Swagger) |
-
-### Exemplo de chamada cURL
-
-```bash
-curl -X POST http://localhost:8000/api/documents/process \
-  -F "file=@relatorio.pdf" \
-  -o resultado.json
+```text
+backend/
+  main.py                       API, extração, modelos, prompts e integração com IA
+  panel_design.py               Famílias visuais, variação e direção de arte
+  requirements.txt              Dependências Python
+  .env.example                  Exemplo de configuração
+  processed/                    Resultados gerados, fora do versionamento
+  test_panel_generation.py      Contrato, processamento e persistência
+  test_panel_design.py          Variação, histórico e concorrência
+  test_parser.py                Testes legados de uma cópia do parser
+  test_multiline.py              Experimento legado de depuração
+  debug_multiline.py             Diagnóstico legado de JSON
+frontend/
+  public/index.html             HTML base
+  src/
+    index.js                    Entrada do React
+    App.js                      Upload, estado e seleção do tema
+    panelModel.js               Normalização, composições e identidade visual
+    themes.js                   Catálogo de temas
+    index.css                   Estilos globais
+    components/
+      PanelDashboard.js         Navegação e renderizadores de seções
+      PanelDashboard.css        Composições e estilos-base do painel
+      PanelIdentity.css         Variações da identidade de cada geração
+  tests/
+    panel-generation.test.cjs    Compatibilidade, renderização e interação
+setup.bat                       Preparação do ambiente no Windows
+start.bat                       Inicialização dos serviços no Windows
 ```
 
-### Estrutura da Resposta JSON
+Para ampliar o sistema:
+
+- **Conteúdo e contrato da IA:** `SYSTEM_PROMPT`, `build_extraction_prompt()` e modelos Pydantic em `backend/main.py`.
+- **Variação entre gerações:** `PROFILES`, `choose_design()` e `design_prompt()` em `backend/panel_design.py`.
+- **Composições e compatibilidade:** `LAYOUTS`, `normalizeSections()`, `resolveDesign()` e `sectionSpan()` em `frontend/src/panelModel.js`.
+- **Novos tipos de seção:** `SectionRenderer()` e os componentes correspondentes em `PanelDashboard.js`; mantenha o prompt e o contrato alinhados.
+- **Aparência:** `themes.js`, `PanelDashboard.css` e `PanelIdentity.css`.
+
+## API e formato dos dados
+
+| Método | Rota | Função |
+| --- | --- | --- |
+| GET | `/` | Informações do serviço |
+| GET | `/health` | Consulta de conectividade com a IA e contagem de arquivos JSON |
+| POST | `/api/documents/process` | Upload e processamento completo |
+| GET | `/api/documents/{document_id}/result` | Recuperação de resultado salvo |
+| GET | `/api/documents` | Listagem de resultados |
+| GET | `/docs` | Documentação interativa gerada pelo FastAPI |
+
+Exemplo de upload no Windows:
+
+```powershell
+curl.exe -X POST http://localhost:8000/api/documents/process -F "file=@relatorio.pdf" -o resultado.json
+```
+
+Exemplo reduzido de resposta, com dados fictícios:
 
 ```json
 {
   "status": "success",
   "document_id": "a3f8b2c1",
-  "filename": "relatorio.pdf",
-  "processed_at": "2025-01-15T10:30:00",
+  "filename": "relatorio.txt",
+  "processed_at": "2026-12-04T10:30:00",
   "panels": {
-    "title": "Relatório Financeiro Q4",
-    "subtitle": "Análise trimestral de desempenho",
-    "summary": "O relatório mostra...",
-    "kpis": [
-      {"label": "Receita Total", "value": "2.5M", "unit": "R$", "trend": "up"}
-    ],
-    "charts": [
+    "title": "Evolução da receita",
+    "panel_type": "analytical",
+    "layout": "analytical",
+    "introduction": "Compare os valores apresentados no relatório.",
+    "key_takeaway": "A receita passou de 120 para 150 no período.",
+    "theme": {"name": "midnight"},
+    "design": {
+      "version": 1,
+      "edition": "a1b2c3d4e5f67890",
+      "family": "atlas",
+      "layout": "analytical",
+      "theme": "midnight",
+      "typography": "sans",
+      "hero": "split",
+      "surface": "outline",
+      "density": "comfortable",
+      "navigation": "rail",
+      "decoration": "grid",
+      "rhythm": "balanced",
+      "direction": "Compare as evidências e destaque relações entre os dados."
+    },
+    "sections": [
       {
-        "type": "bar",
-        "title": "Receita Mensal",
-        "data": [
-          {"label": "Jan", "value": 200},
-          {"label": "Fev", "value": 250}
-        ]
+        "type": "charts",
+        "title": "Receita por mês",
+        "size": "large",
+        "colspan": 1,
+        "order": 0,
+        "content": {
+          "chartType": "bar",
+          "description": "Valores em reais, conforme o documento.",
+          "data": [
+            {"name": "Janeiro", "Receita": 120},
+            {"name": "Fevereiro", "Receita": 150}
+          ]
+        }
       }
     ],
-    "tables": [...],
-    "insights": [...],
-    "metadata": {...}
+    "chart_data": [],
+    "kpi_data": [],
+    "table_data": [],
+    "comparison_data": [],
+    "metadata": {"source": "relatorio.txt"}
   }
 }
 ```
 
----
+Nas novas gerações, os dados ficam diretamente em `sections[].content`. Narrativas e citações usam `content.text`; as coleções usam `content.data`. Os campos globais `*_data` permanecem disponíveis para compatibilidade. A normalização do frontend também trata formatos anteriores, como `events`, `items` e `categories`.
 
-## 🔒 Segurança
+## Testes e build
 
-- Processamento via API vLLM — configurações de rede conforme seu ambiente
-- API OpenAI-compatible — fácil integração com outras ferramentas
-- CORS configurado para desenvolvimento (ajuste em produção)
+Na raiz do projeto, para testar o frontend:
 
----
+```powershell
+node --test frontend/tests/panel-generation.test.cjs
+```
 
-## 📝 Licença
+Para testar geração e direção visual do backend:
 
-MIT — Use livremente.
+```powershell
+cd backend
+.\venv\Scripts\python.exe -X utf8 -m unittest test_panel_generation test_panel_design -v
+```
 
----
+Os testes cobrem compatibilidade, renderização das oito composições, troca de layout, preservação dos dados, variação entre gerações, histórico e persistência. As chamadas ao modelo são simuladas; esses testes não verificam a qualidade de uma resposta real da IA nem substituem a inspeção visual no navegador.
 
-## 🤝 Contribuindo
+Os arquivos legados `test_parser.py`, `test_multiline.py` e `debug_multiline.py` não compõem a suíte acima. `test_parser.py` exercita uma cópia do parser, e `test_multiline.py` ainda contém uma referência a `char` não definida.
 
-1. Fork o projeto
-2. Crie uma branch (`git checkout -b feature/nova-feature`)
-3. Commit (`git commit -m 'Add feature'`)
-4. Push (`git push origin feature/nova-feature`)
-5. Abra um Pull Request
+Build de produção do frontend, a partir da raiz:
 
----
+```powershell
+npm --prefix frontend run build
+```
 
-**Feito com ❤️ usando FastAPI, React, Recharts e vLLM (OpenAI-compatible)**
+A saída fica em `frontend/build/`. O build do frontend não inicia nem publica o backend.
+
+## Limitações atuais
+
+- Apenas os **primeiros 15.000 caracteres** extraídos são enviados ao modelo; o prompt informa quando há truncamento.
+- PDFs digitalizados não passam por OCR. A extração de DOCX usa os parágrafos e não processa explicitamente suas tabelas.
+- TXT, CSV e JSON são lidos como texto UTF-8; não há análise tabular dedicada antes da IA.
+- O processamento não possui fila, streaming nem progresso por etapa. A barra do painel representa a posição de leitura, não o processamento.
+- O histórico está disponível pela API; ainda não há uma tela de histórico. Recarregar a página limpa o resultado mantido na memória do frontend.
+- A escolha visual não verifica a veracidade do conteúdo gerado. As instruções exigem fidelidade ao documento, mas a validação Pydantic verifica a estrutura geral, não os fatos.
+- A API não implementa autenticação de usuários, usa CORS aberto e não define limite explícito de tamanho de upload. Essas configurações precisam ser consideradas antes de expor o serviço fora do ambiente de desenvolvimento.
+- O texto extraído é enviado ao servidor de inferência configurado. O processamento só permanece na mesma máquina quando esse servidor também é local.
+
+## Resolução de problemas
+
+| Sintoma | Onde verificar |
+| --- | --- |
+| Falha de conexão com a IA | `OPENAI_API_BASE`, acesso ao servidor e disponibilidade de `/models` na API configurada |
+| Modelo não encontrado ou autorização recusada | `LLM_MODEL` e `OPENAI_API_KEY` |
+| Frontend não alcança o backend | `REACT_APP_API_URL`, porta do backend e reinicialização do frontend após editar `.env` |
+| Documento sem texto | PDF digitalizado, conteúdo vazio ou formato de extração não suportado |
+| Resposta inválida do modelo | Logs do backend e `backend/processed/parse_debug.json`, quando gerado |
+| Seção vazia ou gráfico ausente | Estrutura em `sections[].content` e valores numéricos nas séries |
+| Timeout após cinco minutos | Tempo de inferência e timeout em `App.js`; o timeout do navegador não cancela necessariamente o trabalho no servidor |
+| Erro de codificação no terminal Windows | Inicie o Python com `-X utf8`, como nos comandos manuais acima |
+
+Em `/health`, verifique o campo `llm`: o campo geral `status` retorna `healthy` mesmo quando a consulta ao modelo falha.
+
+## Licença
+
+MIT, conforme a declaração original do projeto.
