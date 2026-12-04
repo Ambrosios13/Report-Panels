@@ -1,0 +1,109 @@
+/* A saved art direction composes independent, bounded visual variations. */
+.panel-experience.design-typography-sans { --display-font: 'Inter', Arial, sans-serif; }
+.panel-experience.design-typography-serif { --display-font: Georgia, 'Times New Roman', serif; }
+.panel-experience.design-typography-humanist { --display-font: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.panel-experience.design-typography-mono { --display-font: 'Cascadia Code', Consolas, monospace; }
+.panel-experience[class*="design-typography"] .panel-hero h1,
+.panel-experience[class*="design-typography"] .panel-card h3,
+.panel-experience[class*="design-typography"] .panel-section-takeaway { font-family: var(--display-font); }
+.panel-experience.design-typography-serif .panel-hero h1 { font-weight: 400; letter-spacing: -.045em; }
+.panel-experience.design-typography-mono .panel-hero h1 { font-size: clamp(30px, 3.6vw, 57px); letter-spacing: -.055em; }
+.panel-experience.design-typography-humanist .panel-hero h1 { font-weight: 700; letter-spacing: -.035em; }
+
+/* Four genuinely different opening structures. */
+.panel-experience.design-hero-split .panel-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .45fr); text-align: left; max-width: none; align-items: end; gap: 48px; }
+.panel-experience.design-hero-split .panel-hero h1,
+.panel-experience.design-hero-split .panel-lead { margin-inline: 0; }
+.panel-experience.design-hero-split .panel-eyebrow,
+.panel-experience.design-hero-split .panel-document-meta { justify-content: flex-start; }
+.panel-experience.design-hero-split .panel-cover-note { margin: 0; width: 100%; }
+.panel-experience.design-hero-banner .panel-hero { max-width: none; grid-template-columns: minmax(0, 1fr); text-align: left; gap: 32px; padding: clamp(24px, 4vw, 56px); margin-bottom: 32px; border: 1px solid var(--panel-border); background: linear-gradient(120deg, color-mix(in srgb, var(--panel-primary) 12%, var(--panel-bg)), var(--panel-bg)); border-radius: var(--panel-radius); }
+.panel-experience.design-hero-banner .panel-hero h1 { max-width: 24ch; margin: 0; }
+.panel-experience.design-hero-banner .panel-cover-note { width: 100%; max-width: none; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; border: 0; border-top: 1px solid var(--panel-border); border-radius: 0; padding: 24px 0 0; background: transparent; margin: 0; }
+.panel-experience.design-hero-banner .panel-cover-note p,
+.panel-experience.design-hero-banner .panel-cover-note ul { margin: 0; font-size: 20px; }
+.panel-experience.design-hero-banner .panel-note-footer { display: none; }
+.panel-experience.design-hero-banner .panel-eyebrow,
+.panel-experience.design-hero-banner .panel-document-meta { justify-content: flex-start; }
+.panel-experience.design-hero-center .panel-hero { grid-template-columns: 1fr; max-width: 1050px; margin: auto; text-align: center; gap: 32px; }
+.panel-experience.design-hero-center .panel-hero h1,
+.panel-experience.design-hero-center .panel-lead { margin-inline: auto; }
+.panel-experience.design-hero-center .panel-eyebrow,
+.panel-experience.design-hero-center .panel-document-meta { justify-content: center; }
+.panel-experience.design-hero-center .panel-cover-note { max-width: 680px; margin: auto; border-left: 0; border-top: 2px solid var(--panel-accent); padding: 20px 0 0; background: transparent; border-radius: 0; }
+.panel-experience.design-hero-statement .panel-hero { grid-template-columns: 1fr; max-width: none; text-align: left; gap: 40px; }
+.panel-experience.design-hero-statement .panel-hero h1 { max-width: 21ch; font-size: clamp(40px, 6.2vw, 96px); margin-inline: 0; }
+.panel-experience.design-hero-statement .panel-cover-note { max-width: 900px; padding: 0 0 0 24px; border: 0; border-left: 4px solid var(--panel-accent); border-radius: 0; background: transparent; margin: 0; }
+.panel-experience.design-hero-statement .panel-cover-note p { font-size: clamp(20px, 2vw, 28px); }
+.panel-experience.design-hero-statement .panel-note-footer { display: none; }
+.panel-experience.design-hero-statement .panel-eyebrow,
+.panel-experience.design-hero-statement .panel-document-meta { justify-content: flex-start; }
+
+/* Surfaces and rhythm change the blocks, not their meaning. */
+.panel-experience.design-surface-paper { --panel-radius: 3px !important; }
+.panel-experience.design-surface-outline { --panel-radius: 0px !important; }
+.panel-experience.design-surface-soft { --panel-radius: 24px !important; }
+.panel-experience.design-surface-paper .panel-card { border-radius: 3px !important; box-shadow: 0 6px 0 color-mix(in srgb, var(--panel-border) 30%, transparent) !important; }
+.panel-experience.design-surface-outline .panel-card { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; border-width: 1px !important; }
+.panel-experience.design-surface-soft .panel-card { border-radius: 24px !important; border-color: transparent !important; background: color-mix(in srgb, var(--panel-surface) 90%, var(--panel-primary) 10%) !important; box-shadow: none !important; }
+.panel-experience .treatment-accent .panel-card { border-top: 3px solid var(--panel-primary) !important; background: color-mix(in srgb, var(--panel-surface) 92%, var(--panel-primary) 8%) !important; }
+.panel-experience .treatment-inset .panel-card { border-left: 4px solid var(--panel-accent) !important; }
+.panel-experience .treatment-open .panel-card { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.panel-experience .treatment-open .panel-card > div:first-child { display: none; }
+.panel-experience.design-density-spacious .panel-grid { gap: 36px; }
+.panel-experience.design-density-spacious .panel-card { padding: clamp(24px, 3vw, 44px) !important; }
+.panel-experience.design-density-spacious .panel-section-takeaway { margin-bottom: 24px; }
+.panel-experience.design-density-comfortable .panel-grid { gap: 20px; }
+
+/* Atmosphere remains static; no random animation or data at render time. */
+.design-decoration-grid .panel-atmosphere { background-image: linear-gradient(var(--panel-border) 1px, transparent 1px), linear-gradient(90deg, var(--panel-border) 1px, transparent 1px); background-size: 64px 64px; opacity: .22; mask-image: linear-gradient(black, transparent 950px); }
+.design-decoration-lines .panel-atmosphere { background: repeating-linear-gradient(125deg, transparent 0 90px, var(--panel-border) 91px 92px, transparent 93px 180px); opacity: .24; mask-image: linear-gradient(black, transparent 1000px); }
+.design-decoration-halo .panel-atmosphere { background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--panel-primary) 18%, transparent), transparent 30%), radial-gradient(ellipse at 100% 10%, color-mix(in srgb, var(--panel-secondary) 12%, transparent), transparent 35%); }
+.design-decoration-quiet .panel-atmosphere { background: none; }
+
+/* Additional spatial compositions. */
+.layout-mosaic .panel-grid { align-items: stretch; }
+.layout-mosaic .panel-section { display: flex; flex-direction: column; }
+.layout-mosaic .panel-card { flex: 1; }
+.layout-gallery .panel-grid { gap: 40px; }
+.layout-gallery .panel-section { padding-top: 16px; border-top: 1px solid var(--panel-border); }
+.layout-gallery .panel-section-takeaway { font-size: 24px; line-height: 1.4; }
+.layout-gallery .panel-card { box-shadow: none !important; }
+.layout-spotlight .panel-grid { max-width: 1180px; margin: auto; }
+.layout-spotlight .panel-section:first-child { padding: clamp(8px, 2vw, 24px); background: color-mix(in srgb, var(--panel-primary) 7%, transparent); border: 1px solid var(--panel-border); border-radius: var(--panel-radius); margin-bottom: 20px; }
+.layout-spotlight .panel-section:first-child .panel-section-takeaway { font-size: clamp(24px, 3vw, 36px); max-width: 36ch; }
+.layout-ledger .panel-grid { display: flex; flex-direction: column; gap: 0 !important; }
+.layout-ledger .panel-section { width: 100%; padding: 30px 0; border-bottom: 1px solid var(--panel-border); }
+.layout-ledger .panel-card { display: grid; grid-template-columns: minmax(160px, .3fr) minmax(0, 1fr); gap: 28px; border: 0 !important; box-shadow: none !important; background: transparent !important; border-radius: 0 !important; }
+.layout-ledger .panel-card > div:first-child { display: none; }
+.layout-ledger .panel-card > div:nth-child(2) { align-self: start; border: 0 !important; padding: 0 !important; }
+.layout-ledger .panel-card > div:last-child { min-width: 0; }
+.layout-ledger .panel-section-takeaway { max-width: 74ch; margin-left: 24px; }
+
+/* Navigation is independently selected and collapses on smaller screens. */
+.panel-experience.design-navigation-rail .panel-body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 32px; }
+.panel-experience.design-navigation-rail .panel-navigation { position: sticky; top: 96px; align-self: start; flex-direction: column; align-items: stretch; justify-content: start; gap: 6px; }
+.panel-experience.design-navigation-rail .panel-nav-label { display: block; margin: 0 0 16px 14px; }
+.panel-experience.design-navigation-tabs .panel-body { grid-template-columns: 1fr; }
+.panel-experience.design-navigation-tabs .panel-navigation { position: static; flex-direction: row; align-items: center; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .panel-experience.design-navigation-rail .panel-body { grid-template-columns: 1fr; }
+  .panel-experience.design-navigation-rail .panel-navigation { position: static; flex-direction: row; flex-wrap: wrap; }
+  .layout-ledger .panel-card { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 760px) {
+  .panel-experience.design-hero-split .panel-hero { grid-template-columns: 1fr; gap: 28px; }
+  .panel-experience.design-hero-banner .panel-cover-note { grid-template-columns: 1fr; gap: 12px; }
+  .panel-experience.design-hero-statement .panel-hero h1 { font-size: clamp(36px, 9vw, 64px); }
+  .panel-experience.design-navigation-rail .panel-navigation,
+  .panel-experience.design-navigation-tabs .panel-navigation { flex-wrap: nowrap; overflow-x: auto; align-items: center; }
+  .panel-experience.design-navigation-rail .panel-nav-label { display: none; }
+  .panel-experience.design-density-spacious .panel-grid { gap: 24px; }
+  .panel-experience.design-density-spacious .panel-card { padding: 24px !important; }
+  .layout-ledger .panel-section-takeaway { margin-left: 0; }
+}
+@media print {
+  .panel-experience .panel-body { display: block !important; }
+  .panel-experience .panel-card { box-shadow: none !important; }
+  .panel-experience .panel-navigation { display: none !important; }
+}

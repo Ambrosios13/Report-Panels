@@ -159,7 +159,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main style={{ maxWidth: 1440, margin: '0 auto', padding: '2rem' }}>
+      <main style={{ maxWidth: activeTab === 'dashboard' ? 'none' : 1440, margin: '0 auto', padding: activeTab === 'dashboard' ? 0 : '2rem' }}>
         {/* Error */}
         {error && (
           <div style={{
@@ -321,30 +321,7 @@ export default function App() {
             minHeight: 'calc(100vh - 64px)',
             transition: 'all 0.4s ease',
           }}>
-            {/* Theme Badge */}
-            <div style={{
-              position: 'fixed',
-              top: 80,
-              right: 20,
-              padding: '6px 14px',
-              borderRadius: theme.cardStyle.borderRadius,
-              background: theme.tagBg,
-              border: `1px solid ${theme.colors.border}`,
-              fontSize: 12,
-              fontWeight: 600,
-              color: theme.tagColor,
-              zIndex: 100,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              backdropFilter: 'blur(8px)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-            }}>
-              <Palette size={14} />
-              {theme.name}
-            </div>
-
-            <PanelDashboard panels={panels} document={document} theme={theme} />
+            <PanelDashboard key={document?.id} panels={panels} document={document} theme={theme} />
           </div>
         )}
       </main>
