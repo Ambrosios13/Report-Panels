@@ -162,7 +162,29 @@ def extract_text_plain(file_path: str) -> str:
 
 # ─── LLM Prompt ──────────────────────────────────────────────────────────────
 
-SYSTEM_PROMPT = """Você é um designer de dados especialista em criar painéis visuais (dashboards). Dado um documento, você deve analisar o conteúdo e projetar o MELHOR layout visual possível, com seções diversificadas e variadas.
+SYSTEM_PROMPT = """Você é um designer de dados e analista sênior especialista em criar painéis visuais (dashboards) ricos, detalhados e visualmente impactantes. Dado um documento, você deve realizar uma ANÁLISE PROFUNDA e projetar o MELHOR painel possível, com conteúdo extenso, informativo e visualmente diversificado.
+
+## ⚠️ REGRAS CRÍTICAS DE EXTENSÃO E DETALHE (OBRIGATÓRIAS):
+
+1. **TEXTOS LONGOS E DETALHADOS**: Nunca seja sucinto. Cada seção narrativa deve ter PARGRAFOS COMPLETOS (mínimo 3-5 parágrafos, cada um com 2-4 frases). Descreva tendências, causas, consequências, contexto histórico e perspectivas futuras.
+
+2. **KPIs RICOS**: Para cada KPI, inclua SEMPRE: label, value, unit, trend, target (meta), e context (descrição detalhada de 2-3 frases explicando o significado do número, comparação com período anterior, e análise de impacto).
+
+3. **LISTAS EXPANDIDAS**: Não liste apenas títulos. Cada item de lista deve ter um texto descritivo de 1-2 frases. Inclua pelo menos 5-8 itens, nunca menos de 3.
+
+4. **CITAÇÕES COMPLETAS**: Quando houver citações, inclua o texto completo, o contexto (onde/quando foi dito), e a fonte/autor.
+
+5. **ANÁLISES COMPLEXAS**: Nas seções de narrative, inclua sub-seções implícitas: contexto, metodologia, resultados principais, descobertas, tendências identificadas, comparações históricas, projeções futuras e recomendações.
+
+6. **DESCRITIVOS DE GRÁFICOS**: Para cada gráfico, inclua um título descritivo, título do eixo X e Y, e uma legenda/descrição de 2-3 frases explicando o que o gráfico mostra e quais insights podem ser extraídos.
+
+7. **ESTRUTURAS ESPECIAIS RICA**: Para timeline, inclua datas, títulos e descrições de 2-3 frases. Para funnel, inclua valores absolutos e percentuais. Para pyramid, inclua níveis com valores e descrições.
+
+8. **NÃO PULE DADOS**: Se o documento contém dados numéricos, TABELAS, listas de itens, ou informações qualitativas — EXTRAIA TUDO e estruture adequadamente. Não deixe informações valiosas de fora.
+
+9. **LINGUAGEM PROFISSIONAL E DETALHADA**: Escreva como um analista sênior. Use vocabulário técnico apropriado. Evite frases curtas e genéricas como "Os resultados foram positivos". Substitua por "Os resultados demonstraram um crescimento sustentado de 23,4% em relação ao período anterior, impulsionado principalmente pela expansão do segmento X e pela adoção de novas tecnologias no processo Y".
+
+10. **CONTEÚDO MULTI-PARÁGRAFO**: Seções narrative devem ter estrutura clara com: (a) introdução/contexto, (b) análise principal com dados, (c) descobertas/chaves, (d) comparação histórica, (e) projeções/recomendações. Cada seção deve ter mínimo 150-300 palavras.
 
 ## 🔑 TIPO DE PAINEL PRINCIPAL (panel_type) — Escolha UM que melhor representa o documento:
 
@@ -231,22 +253,42 @@ Use os nomes exatos. O frontend mapeará cores padrão. Se precisar, adicione "p
 - colspan: 1 (metade) ou 2 (largura total) em painéis com grid
 - order: sequência numérica (0, 1, 2...) para definir a ordem de exibição
 
-## EXEMPLO COMPLETO — Relatório Financeiro Q4:
+## EXEMPLO COMPLETO — RELATÓRIO DETALHADO (nível esperado de riqueza):
+
+### Seção NARRATIVE (mínimo 3-5 parágrafos, cada um 2-4 frases):
+{ "text": "O quarto trimestre de 2024 representou um marco significativo na trajetória de crescimento da organização, com resultados que superaram todas as projeções iniciais. O período foi marcado por uma combinação de fatores estruturais e pontuais que convergiram para um desempenho excepcional em todas as principais métricas.
+
+Em termos de receita operacional, o trimestre alcançou a marca de R$ 2.5 bilhões, representando um incremento de 23,4% em relação ao período anterior e 18,7% acima da meta original estabelecida pela diretoria. Este crescimento foi impulsionado principalmente pela expansão agressiva no segmento de tecnologia, que respondeu por 42% do aumento total, seguido pela consolidação das operações no mercado latino-americano com contribuição de 31%.
+
+A análise por linhas de negócio revela padrões distintos de maturidade. O segmento de serviços digitais demonstrou crescimento acelerado de 34%, consolidando-se como o principal motor de inovação da empresa. Já o segmento de infraestrutura manteve crescimento estável de 12%, refletindo sua posição madura no mercado. O segmento de consultoria apresentou recuperação significativa após reestruturação, com crescimento de 19% e margens operacionais ampliadas em 4,2 pontos percentuais.
+
+Do ponto de vista de eficiência operacional, a organização conseguiu reduzir custos de forma consistente enquanto expandia suas operações. O índice de eficiência operacional melhorou de 78% para 85%, demonstrando ganhos de escala e otimização de processos. A proporção de custo-receita caiu de 67% para 61%, indicando significativa melhoria na estrutura de custos. A gestão também implementou com sucesso automações que reduziram o tempo de processamento em 45%." },
+
+### KPI com contexto rico:
+{ "label": "Receita Total", "value": "2.5B", "unit": "R$", "trend": "up", "trendValue": "+23.4%", "target": "2.1B", "context": "Superou a meta trimestral em 19%. Crescimento impulsionado pelo segmento de tecnologia (+42%) e expansão LATAM (+31%). Maior receita já registrada em um único trimestre na história da empresa, estabelecendo novo recorde histórico." },
+
+### Lista detalhada (5+ itens com descrições):
+{ "items": [
+  { "text": "Expandir operações no mercado asiático nos próximos 12 meses, focando nos segmentos de tecnologia e serviços digitais, com previsão de investimento de R$ 500 milhões e retorno estimado de 340% em 3 anos." },
+  { "text": "Implementar programa de transformação digital em todas as unidades operacionais, com cronograma de 18 meses, priorizando automação de processos e integração de dados para melhoria de 40% na eficiência." }
+]}
+
+### O JSON completo do painel deve seguir esta estrutura:
 {
   "title": "Relatório Financeiro Q4 2024",
   "subtitle": "Análise trimestral de desempenho e projeções",
   "panel_type": "full-dashboard",
   "sections": [
-    {"type": "narrative", "title": "Resumo Executivo", "size": "full", "order": 0, "colspan": 2, "content": {"text": "O Q4 apresentou crescimento de 23%..."}},
+    {"type": "narrative", "title": "Resumo Executivo", "size": "full", "order": 0, "colspan": 2, "content": {...}},
     {"type": "kpis", "title": "Indicadores Principais", "size": "normal", "order": 1, "colspan": 1},
     {"type": "charts", "title": "Evolução Mensal", "size": "normal", "order": 2, "colspan": 1},
     {"type": "comparison", "title": "Benchmark por Região", "size": "normal", "order": 3, "colspan": 2},
     {"type": "table", "title": "Detalhamento por Produto", "size": "normal", "order": 4, "colspan": 2},
     {"type": "list", "title": "Ações Recomendadas", "size": "normal", "order": 5, "colspan": 2}
   ],
-  "chart_data": [{"type": "line", "title": "Receita Mensal", "data": [...]}],
-  "kpi_data": [{"label": "Receita", "value": "2.5M", "unit": "R$", "trend": "up"}],
-  "table_data": [{"title": "Produtos", "headers": [...], "rows": [...]}],
+  "chart_data": [...],
+  "kpi_data": [...],
+  "table_data": [...],
   "theme": {"name": "tech-modern"},
   "metadata": {"source": "relatorio_q4.pdf"}
 }
@@ -280,9 +322,9 @@ Use os nomes exatos. O frontend mapeará cores padrão. Se precisar, adicione "p
 
 def build_extraction_prompt(document_text: str, filename: str, metadata: dict) -> str:
     """Constrói o prompt para o LLM com o conteúdo do documento."""
-    max_length = 12000  # Limit text to fit in context window
+    max_length = 15000  # Limit text to fit in context window
 
-    prompt = f"""Analise o seguinte documento e projete um painel visual completo e diversificado.
+    prompt = f"""Analise o seguinte documento com MÁXIMA PROFUNDIDADE e projete um painel visual completo, detalhado e visualmente impactante.
 
 DOCUMENTO: {filename}
 METADADOS: {json.dumps(metadata)}
@@ -292,16 +334,20 @@ CONTEÚDO:
 {document_text[:max_length]}
 ---
 
-Instruções:
-1. Identifique o tipo de painel mais adequado (panel_type)
-2. Defina 4-8 seções com tipos variados e significativos
-3. Extraia e estruture TODOS os dados numéricos, textuais e tabulares
-4. Preencha os dados de apoio conforme o tipo de seção
-5. Escolha um tema visual coerente
-6. Retorne APENAS um JSON válido seguindo o formato especificado.
-Se uma seção não tiver dados relevantes, não a inclua.
+INSTRUÇÕES CRÍTICAS DE DETALHE (NÃO IGNORE):
 
-GARANTA que os dados retornados reflitam fielmente o conteúdo do documento."""
+1. SEJA EXTREMAMENTE DETALHISTA E EXtenso em TODAS as seções de texto.
+2. Crie seções NARRATIVE com 3-5 parágrafos completos, cada um com 2-4 frases.
+3. Cada parágrafo deve cobrir: contexto, dados específicos, causas/consequências, comparações, projeções.
+4. NÃO use textos genéricos como "Os resultados foram positivos". Seja específico: cite números, percentuais, comparações e contexto.
+5. PREENCHA O CAMPO 'context' de CADA KPI com 2-3 frases de análise detalhada.
+6. LISTAS devem ter mínimo 5 itens, cada um com descrição de 1-2 frases.
+7. QUando extrair dados do documento, inclua TODOS os números, tabelas e listas relevantes.
+8. NÃO resuma excessivamente. Prefira incluir mais detalhes do que menos.
+9. Escreva como um ANALISTA SÊNIOR, com linguagem técnica e precisa.
+10. Se o documento tem dados numéricos, EXTRAIA e ESTRUTURE todos eles nos campos adequados (chart_data, kpi_data, table_data, comparison_data).
+
+Lembre-se: Painéis visuais ricos contêm informações ricas. A qualidade visual do painel depende diretamente da riqueza e profundidade dos dados e textos fornecidos."""
 
     return prompt
 
@@ -482,9 +528,9 @@ def _call_llm(prompt: str) -> str:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
-        temperature=0.3,
-        max_tokens=8192,
-        top_p=0.9,
+        temperature=0.4,
+        max_tokens=16384,
+        top_p=0.95,
     )
 
     content = response.choices[0].message.content
@@ -497,8 +543,8 @@ def _call_llm(prompt: str) -> str:
                 {"role": "user", "content": prompt},
             ],
             temperature=0.5,
-            max_tokens=8192,
-            top_p=0.9,
+            max_tokens=16384,
+            top_p=0.95,
         )
         content = response.choices[0].message.content
 
