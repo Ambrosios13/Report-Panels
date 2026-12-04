@@ -15,7 +15,7 @@ Esse registro descreve **como o software foi desenvolvido**. Para gerar painéis
 ## Recursos atuais
 
 - Upload de **PDF, DOCX, TXT, CSV e JSON**.
-- Análise do texto por um modelo servido por API compatível com OpenAI, como vLLM.
+- Análise com **Ollama local** ou um servidor compatível com OpenAI, como vLLM, selecionado por configuração.
 - **16 tipos de seção:** narrativa, KPIs, gráficos, pizza/rosca, tabela, comparação, linha do tempo, scorecard, estatísticas, funil, pirâmide, medidor, radar, citação, lista e matriz.
 - **8 composições**, com hierarquia e distribuição de conteúdo diferentes.
 - Catálogo de **20 temas**, além do tema padrão de fallback.
@@ -73,7 +73,7 @@ O caminho `processed/` é relativo ao diretório de execução do backend. Inici
 - Node.js 18 ou superior, com npm.
 - Acesso a um servidor de inferência com API compatível com OpenAI e um modelo disponível.
 
-O projeto não instala nem inicia o servidor de inferência. Não é necessário instalar Ollama para seguir a configuração atual.
+O projeto não instala nem inicia o servidor de inferência. Use o provedor `openai` para a integração existente ou `ollama` para modelos locais. O frontend e o fluxo de geração são os mesmos nos dois casos.
 
 ### Windows: instalação com os scripts
 
@@ -125,6 +125,7 @@ Em Linux/macOS, use `python3 -m venv venv`, `venv/bin/python -m pip install -r r
 As configurações de inferência e do servidor ficam em `backend/.env`. O arquivo `.env.example` contém estes valores de referência:
 
 ```env
+LLM_PROVIDER=openai
 OPENAI_API_BASE=http://ia.phcnet.usp.br:8000/v1
 OPENAI_API_KEY=fake-key-vllm-local
 LLM_MODEL=nvidia/Qwen3.6-35B-A3B-NVFP4
@@ -135,6 +136,37 @@ PORT=8000
 O endereço acima é o endpoint configurado no projeto; use um servidor acessível no seu ambiente. `OPENAI_API_KEY` deve corresponder à autenticação exigida por ele. O valor de exemplo é um placeholder.
 
 O identificador `nvidia/Qwen3.6-35B-A3B-NVFP4` é o modelo configurado para inferência na aplicação. O crédito da geração inicial do código está registrado separadamente em **Origem do projeto**.
+
+### Usar Ollama local
+
+1. Instale o [Ollama](https://ollama.com/download) na máquina que executa o backend e mantenha o servidor em execução. Se ele não estiver iniciado pelo aplicativo, execute `ollama serve` em outro terminal.
+2. Execute `ollama list` para identificar seus modelos instalados. Se necessário, baixe um modelo com `ollama pull NOME_DO_MODELO`, substituindo o nome pelo modelo desejado.
+3. Em `backend/.env`, configure:
+
+```env
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=seu-modelo:tag
+LLM_MAX_TOKENS=16384
+LLM_TIMEOUT_SECONDS=240
+```
+
+Substitua `seu-modelo:tag` pelo nome apresentado em `ollama list`. `OLLAMA_MODEL` é obrigatório nesse modo. Ele é independente de `LLM_MODEL`, evitando que o nome do modelo do servidor remoto seja usado por engano no Ollama.
+
+O backend utiliza a [API compatível com OpenAI do Ollama](https://docs.ollama.com/api/openai-compatibility), em `/v1/chat/completions`. `OLLAMA_BASE_URL` aceita a raiz ou o sufixo `/v1`. Não use `/api`. A integração local não exige uma chave real e não usa `OPENAI_API_KEY` nesse modo.
+
+4. Reinicie o backend e consulte `http://localhost:8000/health`. Confira `provider`, `model`, `models` e `model_available`. O status será `degraded` se o servidor estiver inacessível ou o modelo configurado não estiver disponível.
+5. Envie o documento pela interface normalmente.
+
+`localhost` se refere à máquina do backend, não à máquina do navegador. Para inferência local, selecione um modelo baixado para execução local, não um modelo cloud.
+
+**Contexto e tempo de geração:** `LLM_MAX_TOKENS` limita a saída; ele não aumenta a janela de contexto do modelo. Para ampliar o contexto no Ollama, configure `num_ctx` em um Modelfile e crie um modelo derivado, conforme a documentação de compatibilidade acima. Dimensione contexto e saída conforme a capacidade do modelo e da máquina. Respostas interrompidas pelo limite de tokens são reportadas como truncadas.
+
+`LLM_TIMEOUT_SECONDS` controla o timeout das chamadas de geração nos dois provedores (padrão: 240 segundos). O SDK não faz retries automáticos; uma resposta vazia recebe uma segunda tentativa explícita. O frontend continua com timeout de cinco minutos para a requisição inteira, portanto aumentá-lo pode ser necessário se ampliar o timeout do backend.
+
+Para voltar ao servidor anterior, altere apenas `LLM_PROVIDER=openai` e reinicie o backend. Sem `LLM_PROVIDER`, a configuração existente continua sendo usada. A aplicação não troca automaticamente para outro provedor em caso de falha.
+
+### Endereço do backend no frontend
 
 Para mudar o endereço usado pelo navegador, crie `frontend/.env`:
 
@@ -152,11 +184,13 @@ O frontend aguarda até **5 minutos** pela resposta. O limite está em `handleFi
 backend/
   main.py                       API, extração, modelos, prompts e integração com IA
   panel_design.py               Famílias visuais, variação e direção de arte
+  llm_config.py                 Seleção e configuração do provedor de IA
   requirements.txt              Dependências Python
   .env.example                  Exemplo de configuração
   processed/                    Resultados gerados, fora do versionamento
   test_panel_generation.py      Contrato, processamento e persistência
   test_panel_design.py          Variação, histórico e concorrência
+  test_llm_providers.py          Integração HTTP, configuração e erros dos provedores
   test_parser.py                Testes legados de uma cópia do parser
   test_multiline.py              Experimento legado de depuração
   debug_multiline.py             Diagnóstico legado de JSON
@@ -273,10 +307,10 @@ Para testar geração e direção visual do backend:
 
 ```powershell
 cd backend
-.\venv\Scripts\python.exe -X utf8 -m unittest test_panel_generation test_panel_design -v
+.\venv\Scripts\python.exe -X utf8 -m unittest test_panel_generation test_panel_design test_llm_providers -v
 ```
 
-Os testes cobrem compatibilidade, renderização das oito composições, troca de layout, preservação dos dados, variação entre gerações, histórico e persistência. As chamadas ao modelo são simuladas; esses testes não verificam a qualidade de uma resposta real da IA nem substituem a inspeção visual no navegador.
+Os testes cobrem compatibilidade, renderização das oito composições, troca de layout, preservação dos dados, variação entre gerações, histórico e persistência. Os testes de provedores exercitam o SDK real com transporte HTTP em memória, incluindo upload com Ollama, health check, erros e configuração. As chamadas ao modelo são simuladas; esses testes não verificam a qualidade de uma resposta real da IA nem substituem a inspeção visual no navegador.
 
 Os arquivos legados `test_parser.py`, `test_multiline.py` e `debug_multiline.py` não compõem a suíte acima. `test_parser.py` exercita uma cópia do parser, e `test_multiline.py` ainda contém uma referência a `char` não definida.
 
@@ -303,8 +337,8 @@ A saída fica em `frontend/build/`. O build do frontend não inicia nem publica 
 
 | Sintoma | Onde verificar |
 | --- | --- |
-| Falha de conexão com a IA | `OPENAI_API_BASE`, acesso ao servidor e disponibilidade de `/models` na API configurada |
-| Modelo não encontrado ou autorização recusada | `LLM_MODEL` e `OPENAI_API_KEY` |
+| Falha de conexão com a IA | `LLM_PROVIDER` e o endereço correspondente: `OPENAI_API_BASE` ou `OLLAMA_BASE_URL`; no Ollama, verifique se o servidor está iniciado |
+| Modelo não encontrado ou autorização recusada | No modo `openai`, confira `LLM_MODEL` e `OPENAI_API_KEY`; no modo `ollama`, confira `OLLAMA_MODEL` em `ollama list` |
 | Frontend não alcança o backend | `REACT_APP_API_URL`, porta do backend e reinicialização do frontend após editar `.env` |
 | Documento sem texto | PDF digitalizado, conteúdo vazio ou formato de extração não suportado |
 | Resposta inválida do modelo | Logs do backend e `backend/processed/parse_debug.json`, quando gerado |
@@ -312,7 +346,7 @@ A saída fica em `frontend/build/`. O build do frontend não inicia nem publica 
 | Timeout após cinco minutos | Tempo de inferência e timeout em `App.js`; o timeout do navegador não cancela necessariamente o trabalho no servidor |
 | Erro de codificação no terminal Windows | Inicie o Python com `-X utf8`, como nos comandos manuais acima |
 
-Em `/health`, verifique o campo `llm`: o campo geral `status` retorna `healthy` mesmo quando a consulta ao modelo falha.
+Em `/health`, `status=healthy` indica conexão e presença do modelo na listagem; `degraded` indica falha de configuração, conexão ou modelo ausente. Essa consulta não executa uma geração nem mede a qualidade do modelo.
 
 ## Licença
 

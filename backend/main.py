@@ -10,6 +10,7 @@ import json
 import tempfile
 import asyncio
 import re
+import httpx
 from pathlib import Path
 from typing import Optional, List
 from datetime import datetime
@@ -19,8 +20,9 @@ from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from openai import OpenAI
+from openai import OpenAI, APIConnectionError, APITimeoutError, NotFoundError, AuthenticationError
 from panel_design import choose_design, design_prompt
+from llm_config import get_llm_config
 
 # Load environment
 load_dotenv()
@@ -276,27 +278,39 @@ async def root():
     }
 
 
+def _create_llm_client(config, timeout=None, transport=None):
+    request_timeout = config.timeout if timeout is None else timeout
+    # Explicit transport avoids the obsolete `proxies` argument used by the
+    # pinned OpenAI SDK's default wrapper with recent HTTPX versions.
+    return OpenAI(base_url=config.base_url, api_key=config.api_key,
+                  timeout=request_timeout, max_retries=0,
+                  http_client=httpx.Client(timeout=request_timeout, transport=transport))
+
+
+def _check_llm_health(config):
+    # Keep the synchronous SDK off FastAPI's event loop.
+    with _create_llm_client(config, timeout=10) as client:
+        return [model.id for model in client.models.list().data]
+
+
 @app.get("/health")
 async def health_check():
-    """Health check e status do LLM (vLLM)."""
-    llm_status = "unknown"
+    """Status of the selected provider and availability of its configured model."""
+    result = {"status": "degraded", "llm": "unknown", "provider": None,
+              "model": None, "base_url": None, "models": [], "model_available": False,
+              "storage_documents": len(list(PROCESSED_STORAGE.glob("*.json")))}
     try:
-        base_url = os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1")
-        api_key = os.getenv("OPENAI_API_KEY", "fake-key-vllm-local")
-        client = OpenAI(base_url=base_url, api_key=api_key)
-        models = client.models.list()
-        model_names = [m.id for m in models.data]
-        llm_status = f"connected | models: {model_names}"
-    except Exception as e:
-        llm_status = f"error: {str(e)}"
-
-    return {
-        "status": "healthy",
-        "llm": llm_status,
-        "model": os.getenv("LLM_MODEL", "nvidia/Qwen3.6-35B-A3B-NVFP4"),
-        "base_url": os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1"),
-        "storage_documents": len(list(PROCESSED_STORAGE.glob("*.json"))),
-    }
+        config = get_llm_config()
+        result.update(provider=config.provider, model=config.model, base_url=config.base_url)
+        models = await asyncio.to_thread(_check_llm_health, config)
+        # Ollama treats a bare name as its :latest tag.
+        available = config.model in models or (config.provider == "ollama" and ":" not in config.model and config.model + ":latest" in models)
+        result.update(models=models, model_available=available,
+                      status="healthy" if available else "degraded",
+                      llm="connected" if available else "connected | configured model not found")
+    except Exception as exc:
+        result["llm"] = f"error: {exc}"
+    return result
 
 
 @app.post("/api/documents/process", response_model=DocumentProcessResponse)
@@ -424,49 +438,38 @@ async def list_documents():
 # ─── LLM Integration ──────────────────────────────────────────────────────
 
 def _call_llm(prompt: str) -> str:
-    """Chama o modelo via API OpenAI-compatible (vLLM)."""
-    model = os.getenv("LLM_MODEL", "nvidia/Qwen3.6-35B-A3B-NVFP4")
-    base_url = os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1")
-    api_key = os.getenv("OPENAI_API_KEY", "fake-key-vllm-local")
-
-    print(f"[LLM] Calling {model} via {base_url}...")
-
-    client = OpenAI(
-        base_url=base_url,
-        api_key=api_key,
-    )
-
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.4,
-        max_tokens=16384,
-        top_p=0.95,
-    )
-
-    content = response.choices[0].message.content
-    if content is None:
-        print("[ERROR] LLM returned None content. Trying again...")
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.5,
-            max_tokens=16384,
-            top_p=0.95,
-        )
-        content = response.choices[0].message.content
-
-    if content is None:
-        raise ValueError("LLM returned empty response after retry. Check model availability.")
-
-    print(f"[LLM] Response length: {len(content)} chars")
-    return content
+    """Use the same JSON pipeline with vLLM/OpenAI-compatible servers or Ollama."""
+    config = get_llm_config()
+    print(f"[LLM] Calling {config.model} via {config.provider} ({config.base_url})...")
+    try:
+        with _create_llm_client(config) as client:
+            for temperature in (0.4, 0.5):
+                response = client.chat.completions.create(
+                    model=config.model,
+                    messages=[{"role": "system", "content": SYSTEM_PROMPT},
+                              {"role": "user", "content": prompt}],
+                    temperature=temperature, max_tokens=config.max_tokens, top_p=0.95,
+                )
+                if not response.choices:
+                    continue
+                choice = response.choices[0]
+                if choice.finish_reason == "length":
+                    raise ValueError("Resposta do modelo truncada. Ajuste LLM_MAX_TOKENS e a janela de contexto do modelo.")
+                content = choice.message.content
+                if isinstance(content, str) and content.strip():
+                    print(f"[LLM] Response length: {len(content)} chars")
+                    return content
+    except APITimeoutError as exc:
+        raise ValueError("Tempo limite da IA excedido. Verifique a capacidade do modelo e LLM_TIMEOUT_SECONDS.") from exc
+    except APIConnectionError as exc:
+        hint = "Inicie o Ollama (ollama serve) e confira OLLAMA_BASE_URL." if config.provider == "ollama" else "Confira OPENAI_API_BASE e a conexão com o servidor."
+        raise ValueError(f"Não foi possível conectar à IA. {hint}") from exc
+    except NotFoundError as exc:
+        hint = "Confira OLLAMA_MODEL em ollama list e baixe o modelo com ollama pull se necessário." if config.provider == "ollama" else "Confira LLM_MODEL e OPENAI_API_BASE."
+        raise ValueError(f"Modelo ou endpoint não encontrado. {hint}") from exc
+    except AuthenticationError as exc:
+        raise ValueError("A API recusou a autenticação. Confira a chave e o endereço do provedor configurado.") from exc
+    raise ValueError("O modelo retornou uma resposta vazia após duas tentativas.")
 
 
 def _extract_json_from_text(text: str) -> tuple:
@@ -662,10 +665,9 @@ if __name__ == "__main__":
     import uvicorn
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", 8000))
-    model = os.getenv("LLM_MODEL", "nvidia/Qwen3.6-35B-A3B-NVFP4")
-    base_url = os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1")
+    config = get_llm_config()
     print(f"🚀 Starting LLM Panel Builder API v2.0 on http://{host}:{port}")
-    print(f"🤖 Using model: {model}")
-    print(f"🔗 API Base URL: {base_url}")
+    print(f"🤖 Using model: {config.model} ({config.provider})")
+    print(f"🔗 API Base URL: {config.base_url}")
     print(f"📁 Storage: {PROCESSED_STORAGE.absolute()}")
     uvicorn.run(app, host=host, port=port)

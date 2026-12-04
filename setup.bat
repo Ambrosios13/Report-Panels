@@ -4,11 +4,10 @@ echo   LLM Panel Builder - Setup
 echo ============================================
 echo.
 
-REM --- Step 1: Ollama ---
+REM --- Step 1: LLM configuration ---
 echo [1/3] Configurando ambiente...
-echo   ✅ API vLLM configurada no .env.example
-echo   🔗 Endpoint: http://ia.phcnet.usp.br:8000/v1
-echo   🤖 Modelo: nvidia/Qwen3.6-35B-A3B-NVFP4
+echo   Escolha LLM_PROVIDER=openai ou ollama em backend\.env
+echo   Para Ollama local, defina OLLAMA_MODEL com um modelo instalado.
 
 REM Verificar se .env existe
 if not exist "backend\.env" (
@@ -57,8 +56,8 @@ echo ============================================
 echo.
 echo Para iniciar:
 echo.
-echo   1. Verifique a conexao com a API vLLM:
-echo      curl http://ia.phcnet.usp.br:8000/v1/models
+echo   1. Inicie o servidor de IA escolhido.
+echo      Ollama local: confira ollama list e inicie ollama serve se necessario.
 echo.
 echo   2. Inicie o Backend:
 echo      start /b cmd /c "backend\venv\Scripts\activate ^& python main.py"

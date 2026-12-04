@@ -19,7 +19,8 @@ echo.
 echo   Backend:  http://localhost:8000
 echo   API Docs: http://localhost:8000/docs
 echo   Frontend: http://localhost:3000
-echo   LLM:      http://ia.phcnet.usp.br:8000/v1
+echo   LLM:      Provedor configurado em backend\.env
+echo   Status:   http://localhost:8000/health
 echo.
 echo   Pressione qualquer tecla para fechar este janela...
 pause >nul
