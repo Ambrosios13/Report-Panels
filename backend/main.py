@@ -1,7 +1,7 @@
 """
-LLM Panel Builder API
-Backend que processa documentos e usa LLM local para extrair informações
-estruturadas que serão exibidas em painéis visuais.
+LLM Panel Builder API — v2.0
+Backend que processa documentos e usa LLM local para gerar painéis visuais
+com múltiplos layouts, tipos de seção e estilos visuais.
 """
 
 import os
@@ -9,8 +9,9 @@ import uuid
 import json
 import tempfile
 import asyncio
+import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 
 from dotenv import load_dotenv
@@ -26,7 +27,7 @@ load_dotenv()
 app = FastAPI(
     title="LLM Panel Builder",
     description="API para criação de painéis visuais a partir de documentos",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 # CORS for browser access
@@ -45,18 +46,50 @@ PROCESSED_STORAGE.mkdir(exist_ok=True)
 
 # ─── Models ───────────────────────────────────────────────────────────────────
 
+class PanelSection(BaseModel):
+    """Uma seção individual do painel com tipo visual específico."""
+    type: str = Field(
+        ...,
+        description="Tipo visual: narrative|kpis|charts|table|comparison|timeline|scorecard|stats|matrix|funnel|pyramid|radar|gauge|quote|list"
+    )
+    title: Optional[str] = Field(None, description="Título da seção")
+    content: Optional[dict] = Field(None, description="Dados inline da seção (estrutura varia por tipo)")
+    size: str = Field(default="normal", description="Tamanho do bloco: small|normal|large|full")
+    order: int = Field(default=0, description="Ordem de exibição")
+    colspan: int = Field(default=1, description="Quantas colunas ocupa (1 ou 2 em grid)")
+
+
 class PanelRequest(BaseModel):
-    """Modelo de resposta estruturada que o LLM deve gerar."""
+    """Modelo de resposta estruturada que o LLM deve gerar — v2.0 com layouts diversificados."""
     title: str = Field(..., description="Título principal do painel")
     subtitle: Optional[str] = Field(None, description="Subtítulo/descrição")
-    summary: str = Field(..., description="Resumo executivo do documento")
-    kpis: list = Field(default_factory=list, description="Indicadores chave de desempenho")
-    charts: list = Field(default_factory=list, description="Dados para gráficos")
-    tables: list = Field(default_factory=list, description="Dados para tabelas")
-    insights: list = Field(default_factory=list, description="Insights e conclusões")
+    panel_type: str = Field(
+        default="full-dashboard",
+        description="Tipo principal do painel: full-dashboard|report|scorecard|comparison|timeline|analytical|executive-summary|trend-analysis|performance-review|portfolio"
+    )
+    sections: List[PanelSection] = Field(
+        default_factory=list,
+        description="Seções do painel em ordem de exibição. Defina 4-8 seções significativas."
+    )
+    chart_data: List[dict] = Field(
+        default_factory=list,
+        description="Dados brutos de gráficos para seções tipo 'charts'"
+    )
+    kpi_data: List[dict] = Field(
+        default_factory=list,
+        description="Dados brutos de KPIs para seções tipo 'kpis' ou 'stats'"
+    )
+    table_data: List[dict] = Field(
+        default_factory=list,
+        description="Dados brutos de tabelas para seções tipo 'table'"
+    )
+    comparison_data: List[dict] = Field(
+        default_factory=list,
+        description="Dados para seções tipo 'comparison'"
+    )
     theme: dict = Field(
         default_factory=lambda: {
-            "name": "modern",
+            "name": "tech-modern",
             "primary": "#3b82f6",
             "secondary": "#8b5cf6",
             "accent": "#10b981",
@@ -64,10 +97,9 @@ class PanelRequest(BaseModel):
             "surface": "rgba(30, 41, 59, 0.8)",
             "text": "#e2e8f0",
             "card_shape": "rounded",
-            "header_style": "gradient",
-            "layout": "compact"
+            "header_style": "gradient"
         },
-        description="Configuração de tema visual baseada no conteúdo do documento"
+        description="Configuração de tema visual"
     )
     metadata: dict = Field(default_factory=dict, description="Metadados do documento")
 
@@ -130,88 +162,127 @@ def extract_text_plain(file_path: str) -> str:
 
 # ─── LLM Prompt ──────────────────────────────────────────────────────────────
 
-SYSTEM_PROMPT = """Você é um analista de dados especializado em criar painéis visuais (dashboards).
-Dado um documento, você deve analisar o conteúdo e extrair informações estruturadas que serão usadas
-para gerar painéis visuais interativos.
+SYSTEM_PROMPT = """Você é um designer de dados especialista em criar painéis visuais (dashboards). Dado um documento, você deve analisar o conteúdo e projetar o MELHOR layout visual possível, com seções diversificadas e variadas.
 
-Formato de saída esperada (JSON):
+## 🔑 TIPO DE PAINEL PRINCIPAL (panel_type) — Escolha UM que melhor representa o documento:
+
+| Tipo | Descrição | Documentos Ideais |
+|------|-----------|-------------------|
+| full-dashboard | Painel completo com KPIs, gráficos, tabelas | Relatórios completos, dashboards |
+| report | Formato relatório narrativo com seções | Relatórios técnicos, artigos, estudos |
+| scorecard | Avaliação por categorias com scores/medidores | Avaliações de desempenho, auditorias |
+| comparison | Comparativo entre entidades (X vs Y) | Benchmarking, comparações, rankings |
+| timeline | Linha do tempo de eventos ou dados históricos | Evoluções, roadmaps, históricos |
+| analytical | Análise profunda com estatísticas avançadas | Pesquisa, dados estatísticos, estudos |
+| executive-summary | Resumo executivo visual e direto | C-level, apresentações executivas |
+| trend-analysis | Foco em tendências temporais | Séries temporais, evolução mensal/anual |
+| performance-review | Avaliação de performance por área/setor | Reviews, feedbacks organizacionais |
+| portfolio | Visualização de portfólio/carteira de ativos | Investimentos, projetos, assets |
+
+## 🔑 TIPOS DE SEÇÃO (sections[].type) — Use estes para criar painéis diversificados:
+
+### Visualizações de Dados
+| Tipo | O que exibe | Estrutura de content |
+|------|-------------|----------------------|
+| kpis | Cards de indicadores numéricos grandes | Dados em kpi_data |
+| charts | Gráficos visuais (bar, line, pie, area) | Dados em chart_data |
+| table | Tabela de dados tabulares | Dados em table_data |
+| comparison | Barras comparativas lado-a-lado | Dados em comparison_data |
+| scorecard | Categorias com barras de progresso | {"categories": [{"name": "X", "score": 8.5, "max": 10}, ...]} |
+| stats | Cards estatísticos em grid compacto | {"stats": [{"label": "X", "value": "Y", "icon": "📊"}, ...]} |
+| gauge | Medidores individuais (velocímetro) | {"gauges": [{"label": "X", "current": 75, "target": 100}, ...]} |
+
+### Visualizações Especiais
+| Tipo | O que exibe | Estrutura de content |
+|------|-------------|----------------------|
+| timeline | Linha do tempo de eventos com datas | {"events": [{"date": "Jan 2024", "title": "Título", "description": "Detalhes"}, ...]} |
+| funnel | Funil de conversão por etapas | {"stages": [{"name": "Etapa", "value": 100, "percentage": 80}, ...]} |
+| pyramid | Pirâmide/estratificação hierárquica | {"levels": [{"name": "Nível", "value": 50, "color": "#hex"}, ...]} |
+| radar | Gráfico radar/spider multi-eixo | {"axes": [{"label": "Eixo", "value": 80}, ...]} |
+| matrix | Matriz 2x2 com quadrantes | {"quadrants": [{"label": "Nome", "items": ["Item1", "Item2"]}, ...]} |
+
+### Texto e Conteúdo
+| Tipo | O que exibe | Estrutura de content |
+|------|-------------|----------------------|
+| narrative | Texto narrativo, resumo | {"text": "Texto completo com parágrafos..."} |
+| quote | Citação ou destaque destacado | {"text": "Citação", "author": "Fonte"} |
+| list | Lista ordenada com itens | {"items": [{"text": "Item", "priority": "high|medium|low", "done": false}, ...]} |
+
+## DADOS DE APOIO — Preencha conforme necessário:
+
+### chart_data (para seções charts):
+{"type": "bar|line|pie|donut|area", "title": "Título", "data": [{"label": "X", "value": 123}], "x_label": "Eixo X", "y_label": "Eixo Y"}
+
+### kpi_data (para seções kpis ou stats):
+{"label": "Nome", "value": "1.2M", "unit": "%|R$|unidades", "trend": "up|down|stable", "target": "Meta", "context": "Contexto"}
+
+### table_data (para seções table):
+{"title": "Título", "headers": ["Col1", "Col2"], "rows": [["Val1", "Val2"], ["Val3", "Val4"]]}
+
+### comparison_data (para seções comparison):
+{"categories": [{"label": "Nome", "value": 85, "color": "#hex", "rank": 1}], "max_value": 100, "comparison_type": "horizontal"}
+
+## TEMA VISUAL — Escolha o estilo mais adequado ao tom do documento:
+{ "tech-modern", "corporate-clean", "creative-vibrant", "nature-organic", "dark-premium", "health-wellness", "ocean-deep", "sunset-warm", "aurora-neon", "desert-sand", "arctic-ice", "midnight", "vintage", "pastel", "mono", "neon-dark", "retro", "forest", "galaxy", "cyberpunk" }
+Use os nomes exatos. O frontend mapeará cores padrão. Se precisar, adicione "primary", "secondary", "accent" hex codes customizados.
+
+## DIMENSÕES DE SEÇÃO (size, colspan, order):
+- size: "small" (compacto), "normal" (padrão), "large" (destaque), "full" (ocupa largura total)
+- colspan: 1 (metade) ou 2 (largura total) em painéis com grid
+- order: sequência numérica (0, 1, 2...) para definir a ordem de exibição
+
+## EXEMPLO COMPLETO — Relatório Financeiro Q4:
 {
-  "title": "Título do Painel",
-  "subtitle": "Descrição opcional",
-  "summary": "Resumo executivo conciso (2-3 frases)",
-  "kpis": [
-    {"label": "Nome do Indicador", "value": "Valor", "unit": "%|R$|unidades|número", "trend": "up|down|stable", "color": "verde|azul|vermelho|amarelo"}
+  "title": "Relatório Financeiro Q4 2024",
+  "subtitle": "Análise trimestral de desempenho e projeções",
+  "panel_type": "full-dashboard",
+  "sections": [
+    {"type": "narrative", "title": "Resumo Executivo", "size": "full", "order": 0, "colspan": 2, "content": {"text": "O Q4 apresentou crescimento de 23%..."}},
+    {"type": "kpis", "title": "Indicadores Principais", "size": "normal", "order": 1, "colspan": 1},
+    {"type": "charts", "title": "Evolução Mensal", "size": "normal", "order": 2, "colspan": 1},
+    {"type": "comparison", "title": "Benchmark por Região", "size": "normal", "order": 3, "colspan": 2},
+    {"type": "table", "title": "Detalhamento por Produto", "size": "normal", "order": 4, "colspan": 2},
+    {"type": "list", "title": "Ações Recomendadas", "size": "normal", "order": 5, "colspan": 2}
   ],
-  "charts": [
-    {
-      "type": "bar|line|pie|area|donut",
-      "title": "Título do Gráfico",
-      "data": [
-        {"label": "Categoria", "value": 123},
-        {"label": "Categoria", "value": 456}
-      ],
-      "x_label": "Eixo X",
-      "y_label": "Eixo Y"
-    }
-  ],
-  "tables": [
-    {
-      "title": "Título da Tabela",
-      "headers": ["Col1", "Col2", "Col3"],
-      "rows": [
-        ["Val1", "Val2", "Val3"],
-        ["Val1", "Val2", "Val3"]
-      ]
-    }
-  ],
-  "insights": ["Insight 1", "Insight 2", "Insight 3"],
-  "theme": {
-    "name": "tech-modern",
-    "primary": "#3b82f6",
-    "secondary": "#8b5cf6",
-    "accent": "#10b981",
-    "background": "#0f172a",
-    "surface": "rgba(30, 41, 59, 0.8)",
-    "text": "#e2e8f0",
-    "card_shape": "rounded",
-    "header_style": "gradient",
-    "layout": "compact"
-  },
-  "metadata": {
-    "source": "Nome do documento",
-    "date_detected": "2024-01-01",
-    "page_count": 5,
-    "word_count": 1234
-  }
+  "chart_data": [{"type": "line", "title": "Receita Mensal", "data": [...]}],
+  "kpi_data": [{"label": "Receita", "value": "2.5M", "unit": "R$", "trend": "up"}],
+  "table_data": [{"title": "Produtos", "headers": [...], "rows": [...]}],
+  "theme": {"name": "tech-modern"},
+  "metadata": {"source": "relatorio_q4.pdf"}
 }
 
-Instruções:
-1. ANALISE o documento e identifique os dados mais relevantes
-2. Crie KPIs significativos baseados no conteúdo
-3. Gere dados de gráficos que façam sentido com o contexto
-4. Se o documento tiver dados numéricos, use para criar gráficos (barras, linhas, pizza)
-5. Se tiver dados tabulares, extraia para tables
-6. Liste insights acionáveis baseados na análise
-7. DEFINA O TEMA visual mais adequado ao conteúdo do documento
-8. SEMPRE retorne JSON válido, nada mais
-
-Tema — escolha o estilo visual que mais combina com o documento:
+## EXEMPLO — Scorecard de Desempenho:
 {
-  "tech-modern": {"primary":"#3b82f6","secondary":"#8b5cf6","background":"#0f172a","card_shape":"rounded","header_style":"gradient"}
-  "corporate-clean": {"primary":"#1e40af","secondary":"#64748b","background":"#f8fafc","card_shape":"square","header_style":"solid"}
-  "creative-vibrant": {"primary":"#ec4899","secondary":"#f59e0b","background":"#1a1a2e","card_shape":"pill","header_style":"neon"}
-  "nature-organic": {"primary":"#10b981","secondary":"#84cc16","background":"#0f1410","card_shape":"rounded","header_style":"gradient"}
-  "dark-premium": {"primary":"#d4af37","secondary":"#1f2937","background":"#000000","card_shape":"sharp","header_style":"gold"}
-  "health-wellness": {"primary":"#06b6d4","secondary":"#3b82f6","background":"#f0f9ff","card_shape":"rounded","header_style":"soft"}
+  "title": "Scorecard de Performance 2024",
+  "panel_type": "scorecard",
+  "sections": [
+    {"type": "narrative", "title": "Resumo Geral", "size": "full", "order": 0, "content": {"text": "Desempenho geral acima da meta..."}},
+    {"type": "scorecard", "title": "Avaliação por Categoria", "size": "large", "order": 1, "content": {"categories": [{"name": "Qualidade", "score": 9.2, "max": 10}, {"name": "Prazo", "score": 7.5, "max": 10}]}},
+    {"type": "stats", "title": "Visão Geral", "size": "normal", "order": 2, "content": {"stats": [{"label": "Projetos", "value": "47", "icon": "📋"}, {"label": "Taxa Sucesso", "value": "89%", "icon": "🎯"}]}},
+    {"type": "charts", "title": "Evolução Semestral", "size": "normal", "order": 3, "content": null},
+    {"type": "quote", "title": "Feedback da Liderança", "size": "normal", "order": 4, "content": {"text": "Excelente progresso...", "author": "CEO"}}
+  ],
+  "chart_data": [],
+  "theme": {"name": "corporate-clean"},
+  "metadata": {"source": "scorecard_2024.pdf"}
 }
-Use os valores "name" e ajuste as cores hex para combinar."""
 
+## INSTRUÇÕES FINAIS:
+1. ANÁLISE o documento e identifique o tipo de painel mais apropriado
+2. Crie entre 4-8 SEÇÕES significativas e diversificadas
+3. USE tipos variados de seção (misture texto, gráficos, tabelas, visualizações especiais)
+4. PREENCHA todos os dados de apoio (chart_data, kpi_data, table_data, etc.) com dados reais do documento
+5. SELECIONE um tema visual adequado ao tom do documento
+6. ORGANIZE as seções em ordem lógica e coerente
+7. SEMPRE retorne JSON válido, nada mais
+
+"""
 
 def build_extraction_prompt(document_text: str, filename: str, metadata: dict) -> str:
     """Constrói o prompt para o LLM com o conteúdo do documento."""
     max_length = 12000  # Limit text to fit in context window
 
-    prompt = f"""Analise o seguinte documento e extraia dados para criação de um painel visual.
+    prompt = f"""Analise o seguinte documento e projete um painel visual completo e diversificado.
 
 DOCUMENTO: {filename}
 METADADOS: {json.dumps(metadata)}
@@ -221,9 +292,16 @@ CONTEÚDO:
 {document_text[:max_length]}
 ---
 
-Retorne APENAS um JSON válido seguindo o formato especificado.
-Garanta que todos os campos estejam preenchidos com dados relevantes do documento.
-Se uma seção não tiver dados relevantes, use arrays vazios ou valores 'N/A'."""
+Instruções:
+1. Identifique o tipo de painel mais adequado (panel_type)
+2. Defina 4-8 seções com tipos variados e significativos
+3. Extraia e estruture TODOS os dados numéricos, textuais e tabulares
+4. Preencha os dados de apoio conforme o tipo de seção
+5. Escolha um tema visual coerente
+6. Retorne APENAS um JSON válido seguindo o formato especificado.
+Se uma seção não tiver dados relevantes, não a inclua.
+
+GARANTA que os dados retornados reflitam fielmente o conteúdo do documento."""
 
     return prompt
 
@@ -234,7 +312,7 @@ Se uma seção não tiver dados relevantes, use arrays vazios ou valores 'N/A'."
 async def root():
     return {
         "service": "LLM Panel Builder API",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "status": "running",
         "docs": "/docs",
         "endpoints": {
@@ -274,7 +352,6 @@ async def process_document(file: UploadFile = File(...)):
     Endpoint principal: recebe um documento, extrai texto,
     envia para o LLM e retorna a estrutura de painéis.
     """
-    # Validate file type
     allowed_ext = {'.pdf', '.docx', '.txt', '.csv', '.json'}
     file_ext = Path(file.filename).suffix.lower()
 
@@ -326,7 +403,7 @@ async def process_document(file: UploadFile = File(...)):
         )
 
         # Validate and parse response
-        panels = _parse_ollama_response(panels_data)
+        panels = _parse_llm_response(panels_data)
 
         if not panels:
             raise HTTPException(status_code=500, detail="Falha ao processar resposta do LLM.")
@@ -384,14 +461,14 @@ async def list_documents():
     return {"documents": docs, "total": len(docs)}
 
 
-# ─── Ollama Integration ──────────────────────────────────────────────────────
+# ─── LLM Integration ──────────────────────────────────────────────────────
 
 def _call_llm(prompt: str) -> str:
     """Chama o modelo via API OpenAI-compatible (vLLM)."""
     model = os.getenv("LLM_MODEL", "nvidia/Qwen3.6-35B-A3B-NVFP4")
     base_url = os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1")
     api_key = os.getenv("OPENAI_API_KEY", "fake-key-vllm-local")
-    
+
     print(f"[LLM] Calling {model} via {base_url}...")
 
     client = OpenAI(
@@ -406,7 +483,7 @@ def _call_llm(prompt: str) -> str:
             {"role": "user", "content": prompt},
         ],
         temperature=0.3,
-        max_tokens=4096,
+        max_tokens=8192,
         top_p=0.9,
     )
 
@@ -420,19 +497,19 @@ def _call_llm(prompt: str) -> str:
                 {"role": "user", "content": prompt},
             ],
             temperature=0.5,
-            max_tokens=4096,
+            max_tokens=8192,
             top_p=0.9,
         )
         content = response.choices[0].message.content
-    
+
     if content is None:
         raise ValueError("LLM returned empty response after retry. Check model availability.")
-    
+
     print(f"[LLM] Response length: {len(content)} chars")
     return content
 
 
-def _parse_ollama_response(raw_text: str) -> Optional[PanelRequest]:
+def _parse_llm_response(raw_text: str) -> Optional[PanelRequest]:
     """Extrai JSON da resposta do LLM (pode ter markdown code blocks)."""
     if not raw_text or not isinstance(raw_text, str):
         print(f"[ERROR] Invalid raw_text: {type(raw_text)} = {repr(raw_text)}")
@@ -476,12 +553,13 @@ def _parse_ollama_response(raw_text: str) -> Optional[PanelRequest]:
     except json.JSONDecodeError as e:
         print(f"[PARSE] ❌ Extracted JSON failed: {e}")
 
-    # Fourth try: regex to find JSON object
-    import re
+    # Fourth try: regex to find JSON object with key fields
     print("[PARSE] Trying regex to find JSON object...")
-    match = re.search(r'\{[\s\S]*"title"[\s\S]*\}', raw_text)
+    match = re.search(r'\{[\s\S]*"title"[\s\S]*"panel_type"[\s\S]*\}', raw_text)
     if not match:
-        match = re.search(r'\{[\s\S]*\}', raw_text)
+        match = re.search(r'\{[\s\S]*"title"[\s\S]*"sections"[\s\S]*\}', raw_text)
+    if not match:
+        match = re.search(r'\{[\s\S]*"title"[\s\S]*\}', raw_text)
     if match:
         print(f"[PARSE] Found JSON candidate at pos {match.start()}-{match.end()}")
         json_candidate = match.group()
@@ -513,7 +591,7 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 8000))
     model = os.getenv("LLM_MODEL", "nvidia/Qwen3.6-35B-A3B-NVFP4")
     base_url = os.getenv("OPENAI_API_BASE", "http://ia.phcnet.usp.br:8000/v1")
-    print(f"🚀 Starting LLM Panel Builder API on http://{host}:{port}")
+    print(f"🚀 Starting LLM Panel Builder API v2.0 on http://{host}:{port}")
     print(f"🤖 Using model: {model}")
     print(f"🔗 API Base URL: {base_url}")
     print(f"📁 Storage: {PROCESSED_STORAGE.absolute()}")
