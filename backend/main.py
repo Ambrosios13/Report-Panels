@@ -309,6 +309,17 @@ Do ponto de vista de eficiência operacional, a organização conseguiu reduzir 
   "metadata": {"source": "scorecard_2024.pdf"}
 }
 
+## 🚨 INSTRUÇÕES CRÍTICAS DE FORMATAÇÃO JSON (LEIA COM ATENÇÃO):
+
+1. SUA RESPOSTA DEVE SER EXATAMENTE UM JSON VÁLIDO entre ````json e ````
+2. NUNCA adicione texto antes ou depois do JSON. Apenas o JSON.
+3. Use aspas duplas `"` para todas as strings (não aspas simples `'`)
+4. NUNCA use True/False/None em JSON - use true/false/null
+5. NUNCA coloque vírgula após o último elemento de arrays ou objetos
+6. Todos os campos obrigatórios devem estar presentes: title, panel_type, sections
+7. Se sections[].content contiver texto grande, use `{"text": "..."}`
+8. Valide seu JSON internamente ANTES de enviar
+
 ## INSTRUÇÕES FINAIS:
 1. ANÁLISE o documento e identifique o tipo de painel mais apropriado
 2. Crie entre 4-8 SEÇÕES significativas e diversificadas
@@ -316,7 +327,24 @@ Do ponto de vista de eficiência operacional, a organização conseguiu reduzir 
 4. PREENCHA todos os dados de apoio (chart_data, kpi_data, table_data, etc.) com dados reais do documento
 5. SELECIONE um tema visual adequado ao tom do documento
 6. ORGANIZE as seções em ordem lógica e coerente
-7. SEMPRE retorne JSON válido, nada mais
+7. SEMPRE retorne JSON válido entre ````json e ````
+8. NADA MAIS QUE O JSON - sem explicação, sem markdown fora do bloco
+
+FORMATO OBRIGATÓRIO DA RESPOSTA:
+```json
+{
+  "title": "...",
+  "subtitle": "...",
+  "panel_type": "...",
+  "sections": [...],
+  "chart_data": [...],
+  "kpi_data": [...],
+  "table_data": [...],
+  "comparison_data": [...],
+  "theme": {"name": "..."},
+  "metadata": {"source": "..."}
+}
+```
 
 """
 
@@ -555,8 +583,109 @@ def _call_llm(prompt: str) -> str:
     return content
 
 
+def _extract_json_from_text(text: str) -> tuple:
+    """Tenta extrair JSON válido de um texto arbitrário. Retorna (dict_or_None, success_bool)."""
+
+    # Method 1: Try parsing the entire string as JSON
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict):
+            return data, True
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    # Method 2: Extract from markdown code blocks (```)  
+    # Handle both ```json and ``` blocks, try all occurrences
+    code_blocks = re.findall(r'```(?:json)?\s*\n(\{[\s\S]*?\})\s*\n*```', text)
+    for block in code_blocks:
+        try:
+            data = json.loads(block)
+            if isinstance(data, dict):
+                return data, True
+        except (json.JSONDecodeError, ValueError):
+            pass
+
+    # Method 3: Find the FIRST valid JSON object by scanning from left to right
+    # Find all positions of opening braces
+    brace_positions = [i for i, c in enumerate(text) if c == '{']
+    
+    # Try from each brace position, find matching closing brace
+    for start in brace_positions:
+        # Try substrings of increasing length
+        for end in range(start + 10, min(start + 50000, len(text))):
+            candidate = text[start:end]
+            try:
+                data = json.loads(candidate)
+                if isinstance(data, dict):
+                    # Validate it has at least the 'title' field
+                    if 'title' in data:
+                        return data, True
+            except (json.JSONDecodeError, ValueError):
+                continue
+        # If we've scanned 50k chars from a brace position, stop
+
+    # Method 4: Clean up common LLM artifacts and retry
+    # Remove leading/trailing text before/after JSON
+    cleaned = text
+    # Remove everything before the first '{'
+    first_brace = cleaned.find('{')
+    if first_brace > 0:
+        cleaned = cleaned[first_brace:]
+    # Remove everything after the last '}'
+    last_brace = cleaned.rfind('}')
+    if last_brace > 0 and last_brace < len(cleaned) - 1:
+        cleaned = cleaned[:last_brace + 1]
+    
+    try:
+        data = json.loads(cleaned)
+        if isinstance(data, dict):
+            return data, True
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    # Method 5: Try fixing common JSON issues
+    try:
+        # Replace single quotes with double quotes
+        fixed = cleaned.replace("'", '"')
+        # Remove trailing commas before } or ]
+        fixed = re.sub(r',\s*([\]}])', r'\1', fixed)
+        # Remove Python-style True/False/None -> JSON true/false/null
+        fixed = re.sub(r'\bTrue\b', 'true', fixed)
+        fixed = re.sub(r'\bFalse\b', 'false', fixed)
+        fixed = re.sub(r'\bNone\b', 'null', fixed)
+        data = json.loads(fixed)
+        if isinstance(data, dict):
+            return data, True
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    # Debug: Log the problematic content
+    print("[PARSE] ═" * 50)
+    print(f"[PARSE] ❌ ALL EXTRACTION METHODS FAILED")
+    print(f"[PARSE] Total text length: {len(text)} chars")
+    print(f"[PARSE] First 500 chars: {repr(text[:500])}")
+    print(f"[PARSE] Last 500 chars: {repr(text[-500:] if len(text) > 500 else text)}")
+    
+    # Save to file for debugging
+    debug_path = PROCESSED_STORAGE / "parse_debug.json"
+    try:
+        with open(debug_path, "w", encoding="utf-8") as f:
+            json.dump({
+                "raw_text_length": len(text),
+                "raw_text_preview": text[:2000],
+                "raw_text_tail": text[-1000:] if len(text) > 1000 else text,
+                "first_brace_pos": first_brace,
+            }, f, indent=2, ensure_ascii=False)
+        print(f"[PARSE] Debug saved to: {debug_path}")
+    except:
+        pass
+    
+    print("[PARSE] ═" * 50)
+    return None, False
+
+
 def _parse_llm_response(raw_text: str) -> Optional[PanelRequest]:
-    """Extrai JSON da resposta do LLM (pode ter markdown code blocks)."""
+    """Extrai JSON da resposta do LLM (pode ter markdown code blocks e texto extra)."""
     if not raw_text or not isinstance(raw_text, str):
         print(f"[ERROR] Invalid raw_text: {type(raw_text)} = {repr(raw_text)}")
         return None
@@ -565,67 +694,35 @@ def _parse_llm_response(raw_text: str) -> Optional[PanelRequest]:
     raw_text = raw_text.strip()
     print(f"[PARSE] Raw response length: {len(raw_text)} chars")
 
-    # First try: full JSON parse
-    try:
-        data = json.loads(raw_text)
-        print("[PARSE] ✅ Full JSON parse succeeded")
+    # Try all extraction methods
+    data, success = _extract_json_from_text(raw_text)
+    
+    if success and data:
+        print(f"[PARSE] ✅ JSON extracted successfully (len={len(json.dumps(data))})")
+        print(f"[PARSE] Title: {data.get('title', 'N/A')[:80]}")
+        print(f"[PARSE] Sections: {len(data.get('sections', []))} (panel_type: {data.get('panel_type', 'N/A')})")
+        
         try:
             return PanelRequest(**data)
         except Exception as e:
             print(f"[PARSE] ❌ Model validation failed: {e}")
-            return None
-    except json.JSONDecodeError as e:
-        print(f"[PARSE] ❌ Full JSON failed: {e}")
-
-    # Second try: extract from markdown code block
-    if "```json" in raw_text:
-        print("[PARSE] Extracting from ```json block...")
-        raw_text = raw_text.split("```json")[1].split("```")[0].strip()
-    elif "```" in raw_text:
-        print("[PARSE] Extracting from ``` block...")
-        raw_text = raw_text.split("```")[1].split("```")[0].strip()
-    else:
-        print("[PARSE] No markdown blocks found, trying to find JSON...")
-
-    # Third try: parse extracted text
-    try:
-        data = json.loads(raw_text)
-        print("[PARSE] ✅ Extracted JSON parse succeeded")
-        try:
-            return PanelRequest(**data)
-        except Exception as e:
-            print(f"[PARSE] ❌ Model validation failed: {e}")
-            return None
-    except json.JSONDecodeError as e:
-        print(f"[PARSE] ❌ Extracted JSON failed: {e}")
-
-    # Fourth try: regex to find JSON object with key fields
-    print("[PARSE] Trying regex to find JSON object...")
-    match = re.search(r'\{[\s\S]*"title"[\s\S]*"panel_type"[\s\S]*\}', raw_text)
-    if not match:
-        match = re.search(r'\{[\s\S]*"title"[\s\S]*"sections"[\s\S]*\}', raw_text)
-    if not match:
-        match = re.search(r'\{[\s\S]*"title"[\s\S]*\}', raw_text)
-    if match:
-        print(f"[PARSE] Found JSON candidate at pos {match.start()}-{match.end()}")
-        json_candidate = match.group()
-        try:
-            data = json.loads(json_candidate)
-            print("[PARSE] ✅ Regex JSON parse succeeded")
+            # Try to fix common field issues
+            if 'sections' in data:
+                for i, section in enumerate(data.get('sections', [])):
+                    if 'content' in section and section['content'] is not None:
+                        # Convert any problematic values
+                        if isinstance(section['content'], str):
+                            try:
+                                data['sections'][i]['content'] = json.loads(section['content'])
+                            except:
+                                data['sections'][i]['content'] = {"text": section['content']}
             try:
                 return PanelRequest(**data)
-            except Exception as e:
-                print(f"[PARSE] ❌ Model validation failed: {e}")
+            except Exception as e2:
+                print(f"[PARSE] ❌ Fix attempt also failed: {e2}")
                 return None
-        except json.JSONDecodeError as e:
-            print(f"[PARSE] ❌ Regex JSON failed: {e}")
-            print(f"[PARSE] Candidate was: {json_candidate[:300]}...")
-
-    # Debug: show what we got
-    print("[PARSE] ═" * 40)
-    print(f"[PARSE] ORIGINAL RESPONSE (first 800 chars):")
-    print(f"[PARSE] {repr(original_text[:800])}")
-    print("[PARSE] ═" * 40)
+    
+    # If all extraction failed, return None
     return None
 
 
