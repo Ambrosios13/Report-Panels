@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react';
-import { Upload, FileText, BarChart3, TrendingUp, AlertCircle, CheckCircle, Activity, Sparkles } from 'lucide-react';
+import { Upload, FileText, BarChart3, TrendingUp, AlertCircle, CheckCircle, Activity, Sparkles, Palette } from 'lucide-react';
 import axios from 'axios';
 import PanelDashboard from './components/PanelDashboard';
+import { getTheme } from './themes';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
@@ -20,6 +21,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [document, setDocument] = useState(null);
   const [panels, setPanels] = useState(null);
+  const [theme, setTheme] = useState(null);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('upload');
 
@@ -40,12 +42,19 @@ export default function App() {
       });
 
       const result = response.data;
+      const panelData = result.panels;
+
+      // Extrair tema da resposta do LLM
+      const themeConfig = panelData.theme || {};
+      const currentTheme = getTheme(themeConfig.name);
+
       setDocument({
         id: result.document_id,
         name: result.filename,
         processedAt: new Date(result.processed_at).toLocaleString('pt-BR'),
       });
-      setPanels(result.panels);
+      setPanels(panelData);
+      setTheme(currentTheme);
       setActiveTab('dashboard');
     } catch (err) {
       const msg = err.response?.data?.detail || err.message || 'Erro ao processar documento';
@@ -75,6 +84,7 @@ export default function App() {
   const reset = () => {
     setDocument(null);
     setPanels(null);
+    setTheme(null);
     setError(null);
     setActiveTab('upload');
   };
@@ -287,8 +297,55 @@ export default function App() {
         )}
 
         {/* Dashboard Tab */}
-        {activeTab === 'dashboard' && panels && (
-          <PanelDashboard panels={panels} document={document} />
+        {activeTab === 'dashboard' && panels && theme && (
+          <div style={{
+            '--theme-primary': theme.colors.primary,
+            '--theme-secondary': theme.colors.secondary,
+            '--theme-accent': theme.colors.accent,
+            '--theme-bg': theme.colors.background,
+            '--theme-surface': theme.colors.surface,
+            '--theme-surface-hover': theme.colors.surfaceHover,
+            '--theme-text': theme.colors.text,
+            '--theme-text-muted': theme.colors.textMuted,
+            '--theme-border': theme.colors.border,
+            '--theme-gradient': theme.headerGradient,
+            '--theme-btn-gradient': theme.buttonGradient,
+            '--theme-tag-bg': theme.tagBg,
+            '--theme-tag-color': theme.tagColor,
+            '--theme-radius': theme.cardStyle.borderRadius,
+            '--theme-blur': theme.cardStyle.backdropFilter,
+            '--theme-shadow': theme.cardStyle.boxShadow,
+            '--theme-glow': theme.glowEffect ? 'true' : 'false',
+            background: theme.colors.background,
+            color: theme.colors.text,
+            minHeight: 'calc(100vh - 64px)',
+            transition: 'all 0.4s ease',
+          }}>
+            {/* Theme Badge */}
+            <div style={{
+              position: 'fixed',
+              top: 80,
+              right: 20,
+              padding: '6px 14px',
+              borderRadius: theme.cardStyle.borderRadius,
+              background: theme.tagBg,
+              border: `1px solid ${theme.colors.border}`,
+              fontSize: 12,
+              fontWeight: 600,
+              color: theme.tagColor,
+              zIndex: 100,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              backdropFilter: 'blur(8px)',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+            }}>
+              <Palette size={14} />
+              {theme.name}
+            </div>
+
+            <PanelDashboard panels={panels} document={document} theme={theme} />
+          </div>
         )}
       </main>
     </div>

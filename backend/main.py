@@ -54,6 +54,21 @@ class PanelRequest(BaseModel):
     charts: list = Field(default_factory=list, description="Dados para gráficos")
     tables: list = Field(default_factory=list, description="Dados para tabelas")
     insights: list = Field(default_factory=list, description="Insights e conclusões")
+    theme: dict = Field(
+        default_factory=lambda: {
+            "name": "modern",
+            "primary": "#3b82f6",
+            "secondary": "#8b5cf6",
+            "accent": "#10b981",
+            "background": "#0f172a",
+            "surface": "rgba(30, 41, 59, 0.8)",
+            "text": "#e2e8f0",
+            "card_shape": "rounded",
+            "header_style": "gradient",
+            "layout": "compact"
+        },
+        description="Configuração de tema visual baseada no conteúdo do documento"
+    )
     metadata: dict = Field(default_factory=dict, description="Metadados do documento")
 
 
@@ -150,6 +165,18 @@ Formato de saída esperada (JSON):
     }
   ],
   "insights": ["Insight 1", "Insight 2", "Insight 3"],
+  "theme": {
+    "name": "tech-modern",
+    "primary": "#3b82f6",
+    "secondary": "#8b5cf6",
+    "accent": "#10b981",
+    "background": "#0f172a",
+    "surface": "rgba(30, 41, 59, 0.8)",
+    "text": "#e2e8f0",
+    "card_shape": "rounded",
+    "header_style": "gradient",
+    "layout": "compact"
+  },
   "metadata": {
     "source": "Nome do documento",
     "date_detected": "2024-01-01",
@@ -165,7 +192,19 @@ Instruções:
 4. Se o documento tiver dados numéricos, use para criar gráficos (barras, linhas, pizza)
 5. Se tiver dados tabulares, extraia para tables
 6. Liste insights acionáveis baseados na análise
-7. SEMPRE retorne JSON válido, nada mais"""
+7. DEFINA O TEMA visual mais adequado ao conteúdo do documento
+8. SEMPRE retorne JSON válido, nada mais
+
+Tema — escolha o estilo visual que mais combina com o documento:
+{
+  "tech-modern": {"primary":"#3b82f6","secondary":"#8b5cf6","background":"#0f172a","card_shape":"rounded","header_style":"gradient"}
+  "corporate-clean": {"primary":"#1e40af","secondary":"#64748b","background":"#f8fafc","card_shape":"square","header_style":"solid"}
+  "creative-vibrant": {"primary":"#ec4899","secondary":"#f59e0b","background":"#1a1a2e","card_shape":"pill","header_style":"neon"}
+  "nature-organic": {"primary":"#10b981","secondary":"#84cc16","background":"#0f1410","card_shape":"rounded","header_style":"gradient"}
+  "dark-premium": {"primary":"#d4af37","secondary":"#1f2937","background":"#000000","card_shape":"sharp","header_style":"gold"}
+  "health-wellness": {"primary":"#06b6d4","secondary":"#3b82f6","background":"#f0f9ff","card_shape":"rounded","header_style":"soft"}
+}
+Use os valores "name" e ajuste as cores hex para combinar."""
 
 
 def build_extraction_prompt(document_text: str, filename: str, metadata: dict) -> str:
