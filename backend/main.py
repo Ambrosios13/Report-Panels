@@ -596,14 +596,58 @@ def _extract_json_from_text(text: str) -> tuple:
 
     # Method 2: Extract from markdown code blocks (```)  
     # Handle both ```json and ``` blocks, try all occurrences
-    code_blocks = re.findall(r'```(?:json)?\s*\n(\{[\s\S]*?\})\s*\n*```', text)
-    for block in code_blocks:
+    # For multiline JSON, find matching braces by counting
+    block_pattern = re.finditer(r'```(?:json)?\s*\n?(\{.*?\})\s*\n?```', text, re.DOTALL)
+    for match in block_pattern:
+        block = match.group(1).strip()
         try:
             data = json.loads(block)
             if isinstance(data, dict):
                 return data, True
         except (json.JSONDecodeError, ValueError):
             pass
+    
+    # Method 2b: More robust multiline extraction with brace counting
+    in_code_block = False
+    code_block_content = ""
+    block_start = None
+    skip_lang = False
+    for i, char in enumerate(text):
+        if char == '`' and i + 2 < len(text) and text[i:i+3] == '```':
+            if in_code_block:
+                # End of code block
+                if code_block_content.strip().startswith('{'):
+                    try:
+                        data = json.loads(code_block_content)
+                        if isinstance(data, dict):
+                            return data, True
+                    except (json.JSONDecodeError, ValueError):
+                        # Retry: fix embedded newlines in JSON strings
+                        repaired = re.sub(
+                            r'(?<=: ")([^"]*?)\n([^"]*?)(?=")',
+                            r'\1\\n\2',
+                            code_block_content
+                        )
+                        try:
+                            data = json.loads(repaired)
+                            if isinstance(data, dict):
+                                return data, True
+                        except (json.JSONDecodeError, ValueError):
+                            pass
+                in_code_block = False
+                code_block_content = ""
+            else:
+                in_code_block = True
+                block_start = i
+                # Check for language tag (e.g. ```json, ```python)
+                rest = text[i+3:].lstrip()
+                skip_lang = bool(re.match(r'^(json|python|js|txt|plaintext)\s*$', rest, re.IGNORECASE))
+                code_block_content = ""
+        elif in_code_block:
+            if skip_lang and '\n' not in code_block_content:
+                # Skip the language tag line (e.g., "json")
+                continue
+            code_block_content += char
 
     # Method 3: Find the FIRST valid JSON object by scanning from left to right
     # Find all positions of opening braces
