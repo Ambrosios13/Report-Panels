@@ -24,6 +24,9 @@ PROFILES = {
     'scoresheet': ('scoresheet', ['emerald-night', 'mint-fresh', 'arctic-ice'], ['sans', 'mono'], ['split', 'center'], 'Avaliação estruturada: scores, barras de progresso e indicadores com benchmarks.'),
 }
 
+# Estilos visuais radicalmente diferentes (definidos em frontend/src/panelStyles.js)
+STYLES = ['zine', 'jornal', 'terminal', 'brutal', 'swiss', 'neon', 'pastel', 'blueprint', 'luxo']
+
 _lock = threading.Lock()
 _recent = deque(maxlen=16)
 
@@ -58,6 +61,7 @@ def choose_design(storage):
             'decoration': secrets.choice(['grid', 'halo', 'lines', 'quiet']),
             'rhythm': secrets.choice(['balanced', 'alternating', 'featured']),
             'direction': direction,
+            'style': secrets.choice([s for s in STYLES if s not in [item.get('style') for item in previous[:4]]]),
         }
         _recent.appendleft(design.copy())
         return design

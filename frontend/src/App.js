@@ -30,6 +30,7 @@ export default function App() {
   const [vaultDocument, setVaultDocument] = useState(null);
   /* Estado para upload multi-arquivo */
   const [uploadMode, setUploadMode] = useState(null); // null | 'single' | 'multiple'
+  const [detail, setDetail] = useState('equilibrado'); // resumo | equilibrado | completo
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [multiResults, setMultiResults] = useState(null);
 
@@ -43,6 +44,7 @@ export default function App() {
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('detail', detail);
 
     try {
       const response = await axios.post(`${API_URL}/api/documents/process`, formData, {
@@ -71,7 +73,7 @@ export default function App() {
     } finally {
       setUploading(false);
     }
-  }, []);
+  }, [detail]);
 
   /* ─── Upload multi-arquivo ─────────────────────────────────────────── */
   const handleMultiUpload = useCallback(async () => {
@@ -85,6 +87,7 @@ export default function App() {
     const formData = new FormData();
     selectedFiles.forEach((f) => formData.append('files', f));
     formData.append('mode', uploadMode);
+    formData.append('detail', detail);
 
     try {
       const response = await axios.post(`${API_URL}/api/documents/process-multi`, formData, {
@@ -117,7 +120,7 @@ export default function App() {
     } finally {
       setUploading(false);
     }
-  }, [selectedFiles, uploadMode]);
+  }, [selectedFiles, uploadMode, detail]);
 
   const handleAddFiles = useCallback((fileList) => {
     const arr = Array.from(fileList);
@@ -309,6 +312,17 @@ export default function App() {
         {activeTab === 'upload' && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 'calc(100vh - 160px)' }}>
             <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+
+            {!uploading && !multiResults && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24, fontSize: 13, color: '#a99cc4' }}>
+                Nível de detalhe
+                <select value={detail} onChange={e => setDetail(e.target.value)} style={{ padding: '8px 12px', background: '#231a33', color: '#f0eafc', border: '1px solid #ffe566' }}>
+                  <option value="resumo">Resumo: só o essencial</option>
+                  <option value="equilibrado">Equilibrado</option>
+                  <option value="completo">Completo: sem deixar nada de fora</option>
+                </select>
+              </label>
+            )}
 
             {/* ── Escolha do modo (quando nenhum foi selecionado) ───────── */}
             {!uploadMode && !uploading && (

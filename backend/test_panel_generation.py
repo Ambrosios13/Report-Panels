@@ -28,9 +28,9 @@ class PanelGenerationTests(unittest.TestCase):
         self.assertIsNone(result.key_takeaway)
 
     def test_prompt_marks_truncated_source(self):
-        prompt = main.build_extraction_prompt('x' * 15001, 'teste.txt', {})
+        prompt = main.build_extraction_prompt('x' * 60001, 'teste.txt', {})
         self.assertIn('Somente o início', prompt)
-        self.assertNotIn('x' * 15001, prompt)
+        self.assertNotIn('x' * 60001, prompt)
 
     def test_upload_persists_design_and_removes_source(self):
         raw = json.dumps({'title': 'Resultado', 'layout': 'editorial',
@@ -39,7 +39,9 @@ class PanelGenerationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(main, 'PROCESSED_STORAGE', Path(directory)), patch.object(main, '_call_llm', return_value=raw):
                 result = asyncio.run(main.process_document(UploadFile(filename='teste.txt', file=io.BytesIO(b'Dados do documento.'))))
-                files = list(Path(directory).iterdir())
+                files = list(Path(directory).glob('*.json'))
+                # Só o texto extraído é mantido (para o modo edição); o upload original é apagado.
+                self.assertEqual(sorted(p.name for p in Path(directory).iterdir()), sorted([f'{result.document_id}.json', f'{result.document_id}.source.txt']))
                 self.assertEqual(len(files), 1)
                 saved = json.loads(files[0].read_text(encoding='utf-8'))
                 self.assertEqual(saved['panels']['layout'], saved['panels']['design']['layout'])

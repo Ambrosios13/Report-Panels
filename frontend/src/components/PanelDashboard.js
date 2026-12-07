@@ -5,10 +5,12 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { getZineTheme } from '../themes';
+import { getStyleTheme, resolveStyle, STYLE_OPTIONS } from '../panelStyles';
+import SectionTools from './SectionTools';
 import { LAYOUTS, resolveLayout, normalizeSections, sectionSpan, resolveDesign, sectionTreatment } from '../panelModel';
 import './PanelDashboard.css';
 import './PanelIdentity.css';
+import '../panelStyles.css';
 import { MotionSection, CountUp, KineticTitle, Marquee, PunchText } from './PanelMotion';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
@@ -61,6 +63,7 @@ const formatValue = (val, unit) => {
 };
 
 const generateChartColors = (theme) => {
+  if (theme.series) return theme.series;
   const { primary, secondary, accent } = theme.colors;
   return [primary, secondary, accent, primary + 'CC', secondary + 'CC', accent + 'CC', primary + '88', secondary + '88'];
 };
@@ -245,14 +248,10 @@ const KPITooltip = ({ theme }) => (props) => {
 
 /* ─── Main Dashboard ────────────────────────────────────────────────────── */
 
-export default function PanelDashboard({ panels, document, theme: documentTheme, onReorder }) {
-  const [palette, setPalette] = useState('zine');
-  const theme = useMemo(() => (palette === 'zine' ? getZineTheme(document?.id) : documentTheme), [palette, document?.id, documentTheme]);
-  const themeName = useRef(documentTheme.name);
-  // Se o tema mudar pelo chat de edição, mostra o tema pedido.
-  useEffect(() => {
-    if (themeName.current !== documentTheme.name) { themeName.current = documentTheme.name; setPalette('document'); }
-  }, [documentTheme.name]);
+export default function PanelDashboard({ panels, document, theme: documentTheme, editor, onSettings }) {
+  const [localStyle, setLocalStyle] = useState(null);
+  const palette = localStyle || resolveStyle(panels, document?.id);
+  const theme = useMemo(() => getStyleTheme(palette, document?.id, documentTheme), [palette, document?.id, documentTheme]);
   const sections = useMemo(() => normalizeSections(panels), [panels]);
   const design = useMemo(() => resolveDesign(panels), [panels]);
   const designClasses = design ? Object.entries(design).map(([key, value]) => `design-${key}-${value}`).join(" ") : "";
@@ -262,6 +261,7 @@ export default function PanelDashboard({ panels, document, theme: documentTheme,
   const tColors = trendColorMap(theme);
   const [readingProgress, setReadingProgress] = useState(0);
   // Só redefine a composição quando ela muda no painel; reordenar não descarta a escolha do usuário.
+  useEffect(() => { setLocalStyle(null); }, [panels.style]);
   useEffect(() => { setLayout(resolveLayout(panels)); }, [panels.layout, panels.panel_type]);  useEffect(() => {
     if (!window.IntersectionObserver) return;
     const observer = new IntersectionObserver(entries => {
@@ -286,7 +286,7 @@ export default function PanelDashboard({ panels, document, theme: documentTheme,
   }, [layout, sections]);
   const lead = panels.introduction || panels.subtitle;
   const takeaway = panels.key_takeaway;
-  const light = ['Corporate Clean', 'Arctic Ice', 'Pastel', 'Mono', 'Desert Sand', 'Vintage', 'Health Wellness'].includes(theme.name);
+  const light = theme.light ?? ['Corporate Clean', 'Arctic Ice', 'Pastel', 'Mono', 'Desert Sand', 'Vintage', 'Health Wellness'].includes(theme.name);
   return (
     <article id="panel-top" className={`panel-experience layout-${layout} ${light ? 'panel-light' : 'panel-dark'} palette-${palette} ${designClasses}`}  style={{
       '--panel-primary': theme.colors.primary, '--panel-accent': theme.colors.accent,
@@ -299,6 +299,19 @@ export default function PanelDashboard({ panels, document, theme: documentTheme,
       <div className="motion-orbs" aria-hidden="true"><i /><i /><i /></div>
       <div className="panel-reading-track" aria-hidden="true"><span style={{ width: `${readingProgress}%` }} /></div>
       <div className="panel-content">
+        <div className="panel-toolbar">
+          <p>{LAYOUTS[layout].description}</p>
+          <label className="panel-layout-control">Composição
+            <span><select value={layout} onChange={event => { setLayout(event.target.value); onSettings?.({ layout: event.target.value }); }} aria-label="Composição do painel">
+              {Object.entries(LAYOUTS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
+            </select><ChevronRight size={14} aria-hidden="true" /></span>
+          </label>
+          <label className="panel-layout-control">Estilo
+            <span><select value={palette} onChange={event => { setLocalStyle(event.target.value); onSettings?.({ style: event.target.value }); }} aria-label="Estilo do painel">
+              {STYLE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select><ChevronRight size={14} aria-hidden="true" /></span>
+          </label>
+        </div>
         <header className="panel-hero">
           <div className="panel-hero-main">
             <div className="panel-eyebrow"><span className="panel-edition">{LAYOUTS[layout].label}</span><span>{theme.name}</span></div>
@@ -314,27 +327,13 @@ export default function PanelDashboard({ panels, document, theme: documentTheme,
           </aside>
         </header>
         <Marquee items={sections.map(section => section.title).filter(Boolean)} />
-        <div className="panel-toolbar">
-          <p>{LAYOUTS[layout].description}</p>
-          <label className="panel-layout-control">Composição
-            <span><select value={layout} onChange={event => setLayout(event.target.value)} aria-label="Composição do painel">
-              {Object.entries(LAYOUTS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-            </select><ChevronRight size={14} aria-hidden="true" /></span>
-          </label>
-          <label className="panel-layout-control">Cores
-            <span><select value={palette} onChange={event => setPalette(event.target.value)} aria-label="Cores do painel">
-              <option value="zine">Zine</option>
-              <option value="document">Tema do documento</option>
-            </select><ChevronRight size={14} aria-hidden="true" /></span>
-          </label>
-        </div>
         <div className="panel-body">
           {sections.length > 0 && <nav className="panel-navigation" aria-label="Seções da análise">
             <span className="panel-nav-label">Explore o documento</span>
             {sections.map(section => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => setActiveSection(section.id)}>{section.title || section.type}</a>)}
           </nav>}
           {sections.length > 0
-            ? <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} layout={layout} design={design} onReorder={onReorder} />
+            ? <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} layout={layout} design={design} editor={editor} />
             : <FallbackView panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} />}
         </div>
         <footer className="panel-footer"><span>{document?.name || 'Análise do documento'}</span><span>Gerado com IA · Confira os dados na fonte</span><a href="#panel-top">Voltar ao início</a></footer>
@@ -504,13 +503,15 @@ function ChartSection({ section, data }) {
   const xKey = chartKeys.find(k => k !== 'value' && k !== 'values') || chartKeys[0];
   const yKeys = chartKeys.filter(k => k !== xKey && chartData.some(row => typeof row[k] === 'number'));
 
+  const mark = theme.chart || { curve: 'monotone', radius: 6, bar: 50, grid: '3 3' };
+
   const commonProps = {
     margin: { top: 20, right: 20, bottom: 20, left: 20 },
   };
 
   return (
     <SectionWrapper theme={theme} section={section}>
-      <div style={{ height: 320 }}>
+      <div style={{ height: section.height ? Math.max(120, section.height - 130) : 320 }}>
         <ResponsiveContainer width="100%" height="100%">
           {isLine || isArea ? (
             <ComposedChart data={chartData} {...commonProps}>
@@ -522,16 +523,17 @@ function ChartSection({ section, data }) {
                   </linearGradient>
                 ))}
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke={theme.colors.border} opacity={0.5} />
+              <CartesianGrid strokeDasharray={mark.grid} vertical={false} stroke={theme.colors.border} opacity={0.5} />
               <XAxis dataKey={xKey} stroke={theme.colors.textMuted} fontSize={11} tickLine={false} axisLine={false} />
               <YAxis stroke={theme.colors.textMuted} fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip content={<ChartTooltip theme={theme} />} />
+              {yKeys.length > 1 && <Legend />}
               {yKeys.map((key, i) => (
                 <React.Fragment key={i}>
-                  {isArea && <Area type="monotone" dataKey={key} stroke="none" fill={`url(#gradient-${i})`} />}
+                  {isArea && <Area type={mark.curve} dataKey={key} stroke="none" fill={`url(#gradient-${i})`} />}
                   <Line
                     key={i}
-                    type="monotone"
+                    type={mark.curve}
                     dataKey={key}
                     stroke={chartColors[i % chartColors.length]}
                     strokeWidth={isArea ? 2 : 3}
@@ -543,14 +545,15 @@ function ChartSection({ section, data }) {
             </ComposedChart>
           ) : (
             <BarChart data={chartData} {...commonProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke={theme.colors.border} opacity={0.5} />
+              <CartesianGrid strokeDasharray={mark.grid} vertical={false} stroke={theme.colors.border} opacity={0.5} />
               <XAxis dataKey={xKey} stroke={theme.colors.textMuted} fontSize={11} tickLine={false} axisLine={false} />
               <YAxis stroke={theme.colors.textMuted} fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip content={<ChartTooltip theme={theme} />} />
+              {yKeys.length > 1 && <Legend />}
               {yKeys.map((key, i) => (
-                <Bar key={i} dataKey={key} radius={[6, 6, 0, 0]} maxBarSize={50}>
+                <Bar key={i} dataKey={key} radius={[mark.radius, mark.radius, 0, 0]} maxBarSize={mark.bar} stroke={mark.stroke} strokeWidth={mark.stroke ? 3 : 0}>
                   {chartData.map((entry, j) => (
-                    <Cell key={`cell-${j}`} fill={chartColors[i % chartColors.length]} opacity={j === chartData.length - 1 ? 1 : 0.8} />
+                    <Cell key={`cell-${j}`} fill={chartColors[i % chartColors.length]}  />
                   ))}
                 </Bar>
               ))}
@@ -572,14 +575,14 @@ function PieChartSection({ section, data }) {
 
   return (
     <SectionWrapper theme={theme} section={section}>
-      <div style={{ height: 300 }}>
+      <div style={{ height: section.height ? Math.max(120, section.height - 130) : 300 }}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={chartData}
               cx="50%"
               cy="50%"
-              innerRadius={60}
+              innerRadius={theme.chart ? theme.chart.inner : 60}
               outerRadius={110}
               paddingAngle={4}
               dataKey="value"
@@ -1742,38 +1745,50 @@ function FallbackSection({ section, data }) {
 
 /* ─── Dynamic Grid Renderer ────────────────────────────────────────────── */
 
-function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap, layout, design, onReorder }) {
+function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap, layout, design, editor }) {
   const { chart_data = [], kpi_data = [], table_data = [], comparison_data = [] } = panels;
   const gridData = { chartColors, theme, trendColorMap, chart_data, kpi_data, table_data, comparison_data };
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
+  const [resizing, setResizing] = useState(false);
   const endDrag = () => { setDragId(null); setOverId(null); };
   const move = (fromId, toId) => {
-    const ids = sections.map(s => s.id);
-    const from = ids.indexOf(fromId);
-    const to = ids.indexOf(toId);
+    const from = sections.findIndex(s => s.id === fromId);
+    const to = sections.findIndex(s => s.id === toId);
     if (from < 0 || to < 0 || from === to) return;
-    ids.splice(to, 0, ...ids.splice(from, 1));
-    onReorder(ids);
+    const next = [...sections];
+    next.splice(to, 0, ...next.splice(from, 1));
+    editor.onSections(next);
   };
-  const dragProps = id => onReorder ? {
-    draggable: true,
+  const dragProps = id => editor ? {
+    draggable: !resizing,
     onDragStart: e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); setDragId(id); },
     onDragOver: e => { if (!dragId) return; e.preventDefault(); setOverId(id); },
     onDrop: e => { e.preventDefault(); move(dragId, id); endDrag(); },
     onDragEnd: endDrag,
   } : {};
+  // Cor própria do bloco: só aceita hexadecimal (o valor entra em CSS).
+  const dataFor = section => {
+    if (!/^#[0-9a-f]{6}$/i.test(section.accent || '')) return gridData;
+    const own = { ...theme, colors: { ...theme.colors, primary: section.accent }, headerGradient: section.accent, series: theme.series && [section.accent, ...theme.series.slice(1)] };
+    return { ...gridData, theme: own, chartColors: generateChartColors(own) };
+  };
+  const sizeStyle = section => ({
+    ...(section.width ? { '--w': section.width } : {}),
+    ...(section.height ? { '--h': `${section.height}px` } : {}),
+    ...(/^#[0-9a-f]{6}$/i.test(section.accent || '') ? { '--panel-primary': section.accent } : {}),
+  });
   return <div className="panel-grid">
     {sections.map((section, index) => <MotionSection index={index} id={section.id} key={section.id} {...dragProps(section.id)}
-      className={`panel-section span-${sectionSpan(section, index, layout, design)} treatment-${sectionTreatment(section, index, design)}${onReorder ? ' is-editable' : ''}${dragId === section.id ? ' is-dragging' : ''}${overId === section.id && dragId !== section.id ? ' is-drop-target' : ''}`} aria-label={section.title || section.type}>
-      {/* Setas: alternativa ao arrasto para teclado e telas de toque */}
-      {onReorder && <div className="panel-edit-handle">
-        <span>⠿ arraste para mover</span>
-        <button type="button" disabled={index === 0} onClick={() => move(section.id, sections[index - 1].id)} aria-label="Mover para antes">↑</button>
-        <button type="button" disabled={index === sections.length - 1} onClick={() => move(section.id, sections[index + 1].id)} aria-label="Mover para depois">↓</button>
-      </div>}
+      style={sizeStyle(section)}
+      className={`panel-section span-${sectionSpan(section, index, layout, design)} treatment-${sectionTreatment(section, index, design)}${section.width ? ' has-width' : ''}${section.height ? ' has-height' : ''}${editor ? ' is-editable' : ''}${dragId === section.id ? ' is-dragging' : ''}${overId === section.id && dragId !== section.id ? ' is-drop-target' : ''}`} aria-label={section.title || section.type}>
+      {editor && <SectionTools section={section} index={index} total={sections.length} onResizing={setResizing}
+        onMove={delta => move(section.id, sections[index + delta].id)}
+        onUpdate={patch => editor.onSections(sections.map(s => s.id === section.id ? { ...s, ...patch } : s))}
+        onDuplicate={() => editor.onSections([...sections.slice(0, index + 1), { ...section }, ...sections.slice(index + 1)])}
+        onRemove={() => editor.onSections(sections.filter(s => s.id !== section.id))} />}
       {section.takeaway && <p className="panel-section-takeaway">{safeRender(section.takeaway)}</p>}
-      <SectionRenderer section={section} data={gridData} />
+      <SectionRenderer section={section} data={dataFor(section)} />
       {section.content?.description && <p className="panel-section-caption">{safeRender(section.content.description)}</p>}
     </MotionSection>)}
   </div>;

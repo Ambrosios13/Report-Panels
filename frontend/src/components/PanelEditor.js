@@ -51,21 +51,20 @@ export default function PanelEditor({ panels, document, theme, onPanelsChange })
     setHistory(h => h.slice(0, -1));
   };
 
-  // Muda apenas "order": a posição no array define o vínculo com os dados globais.
-  const reorder = (ids) => {
-    const position = Object.fromEntries(ids.map((id, i) => [id, i]));
-    const current = normalizeSections(panels);
-    change({
-      ...panels,
-      sections: panels.sections.map((section, i) => ({
-        ...section, order: position[`section-${i}`] ?? current.length,
-      })),
-    });
-  };
+  // Grava as seções já normalizadas (dados dentro de cada bloco), para que mover,
+  // duplicar ou remover não troque os dados globais de gráficos e tabelas.
+  const setSections = (list) => change({
+    ...panels,
+    sections: list.map(({ id, ...section }, order) => ({ ...section, order })),
+  });
 
-  const send = async (event) => {
-    event.preventDefault();
-    const instruction = input.trim();
+  const addText = () => setSections([...normalizeSections(panels), {
+    type: 'narrative', title: 'Nova anotação', content: { text: 'Escreva aqui. Use o botão "texto" deste bloco.' }, width: 12,
+  }]);
+
+  const send = async (event, preset) => {
+    event?.preventDefault();
+    const instruction = (preset || input).trim();
     if (!instruction || busy) return;
     setInput('');
     setBusy(true);
@@ -73,7 +72,9 @@ export default function PanelEditor({ panels, document, theme, onPanelsChange })
     try {
       const { data } = await axios.post(`${url}/edit`, { instruction, panels }, { timeout: 300000 });
       if (!mounted.current) return;
-      change(data.panels);
+      // Pedir outro tema pelo chat também troca o estilo para o tema do documento.
+      const themeChanged = data.panels.theme?.name !== panels.theme?.name && data.panels.style === panels.style;
+      change(themeChanged ? { ...data.panels, style: 'document' } : data.panels);
       setMessages(m => [...m, { from: 'ai', text: data.reply }]);
     } catch (err) {
       if (!mounted.current) return;
@@ -87,7 +88,8 @@ export default function PanelEditor({ panels, document, theme, onPanelsChange })
 
   return (
     <div className={editing ? 'panel-editor is-editing' : 'panel-editor'}>
-      <PanelDashboard panels={panels} document={document} theme={theme} onReorder={editing && !busy ? reorder : undefined} />
+      <PanelDashboard panels={panels} document={document} theme={theme} editor={editing && !busy ? { onSections: setSections } : undefined}
+        onSettings={busy ? undefined : patch => change({ ...panels, ...patch })} />
 
       {!editing && (
         <button type="button" className="panel-edit-toggle" onClick={() => setEditing(true)}>
@@ -102,9 +104,18 @@ export default function PanelEditor({ panels, document, theme, onPanelsChange })
             <button type="button" onClick={undo} disabled={!history.length || busy}><Undo2 size={14} /> Desfazer</button>
             <button type="button" onClick={() => setEditing(false)} aria-label="Concluir edição"><X size={16} /></button>
           </header>
+          <div className="panel-chat-actions">
+            <label>Título do painel
+              <input key={panels.title} defaultValue={panels.title} maxLength={200} disabled={busy}
+                onBlur={e => { const title = e.target.value.trim(); if (title && title !== panels.title) change({ ...panels, title }); }} />
+            </label>
+            <button type="button" onClick={addText} disabled={busy}>+ Bloco de texto</button>
+            <button type="button" disabled={busy} onClick={() => send(null, 'Compare o documento original com o painel e acrescente tudo o que ficou de fora, sem remover o que já existe.')}>Trazer o que ficou de fora</button>
+            <button type="button" disabled={busy} onClick={() => send(null, 'Aprofunde o conteúdo das seções com os detalhes, regras, exceções e números do documento original.')}>Mais detalhes</button>
+          </div>
           <div className="panel-chat-log" aria-live="polite">
             <p className="panel-chat-hint">
-              Arraste os blocos do painel para reorganizar, ou peça uma mudança. Ex.: “transforme a tabela em gráfico de barras”, “troque o tema para noir”, “resuma a primeira seção”.
+              Arraste os blocos para reorganizar, puxe o canto ◢ para redimensionar, ou peça uma mudança. Ex.: “transforme a tabela em gráfico de barras”, “troque o tema para noir”, “resuma a primeira seção”.
             </p>
             {messages.map((m, i) => <p key={i} className={`panel-chat-msg from-${m.from}`}>{m.text}</p>)}
             {busy && <p className="panel-chat-msg from-ai">Aplicando alteração...</p>}

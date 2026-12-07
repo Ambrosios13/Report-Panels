@@ -29,3 +29,13 @@
 .panel-experience.palette-zine .motion-marquee span { font-weight: 400; }
 .panel-experience.palette-zine .motion-orbs i { opacity: .16; }
 .app-shell main button p { text-transform: none; font-family: Arial, Helvetica, sans-serif; font-weight: 400; }
+
+/* Barra de composição e cores: logo abaixo do cabeçalho, visível sem disputar com o título */
+.panel-experience .panel-content { padding-top: 20px; }
+.panel-experience .panel-toolbar { justify-content: flex-end; gap: 12px 24px; margin-bottom: 0; padding: 10px 16px; background: color-mix(in srgb, var(--panel-surface) 80%, transparent); border: 1px solid var(--panel-border); border-left: 3px solid var(--panel-primary); border-radius: var(--panel-radius); }
+.panel-experience .panel-toolbar > p { margin-right: auto; }
+.panel-experience .panel-hero { min-height: calc(100vh - 300px); padding-top: 40px; }
+.panel-experience .motion-marquee { margin-bottom: 40px; }
+@media print { .panel-experience .panel-toolbar { display: none; } }
+.panel-experience:not(.palette-neon):not(.palette-pastel):not(.palette-document) .panel-toolbar { border-radius: 0; }
+@media (max-width: 1100px) { .panel-experience .panel-toolbar > p { display: none; } }
