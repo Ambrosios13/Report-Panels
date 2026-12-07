@@ -1,0 +1,31 @@
+/* Identidade da landing aplicada ao restante do app. Só fontes do sistema (sem CDNs). */
+.app-shell { --acid: #ffe566; --pink: #c9a0ff; --ink: #1a1326; --f-block: Impact, 'Arial Black', 'Franklin Gothic Bold', sans-serif; --f-type: 'Courier New', Courier, ui-monospace, monospace; }
+
+.app-shell > header { background: rgba(26, 19, 38, .92) !important; }
+.app-shell > header h1 { font-family: var(--f-type); }
+.app-shell > header div[style*="width: 40px"] { background: var(--acid) !important; border-radius: 0 !important; transform: rotate(-3deg); }
+.app-mark { font-family: var(--f-block); font-size: 17px; color: var(--ink); }
+
+.app-shell button, .app-shell input, .app-shell select, .app-shell textarea,
+.app-shell main [style*="border-radius"], .app-shell [class*="vault-card"], .app-shell [class*="vault-modal"] { border-radius: 0 !important; }
+.app-shell main [style*="border-radius: 50%"] { border-radius: 50% !important; }
+.app-shell button { font-family: var(--f-type) !important; font-weight: 700; }
+.app-shell > header button, .app-shell main > div > div > button { text-transform: uppercase; }
+.app-shell > header button:hover, .app-shell main > div > div button:hover { box-shadow: 4px 4px 0 var(--acid); }
+.app-shell main h2 { font-family: var(--f-block); font-weight: 400 !important; text-transform: uppercase; letter-spacing: .5px; }
+.app-shell .panel-experience h2 { font-family: inherit; text-transform: none; }
+.app-shell .panel-edit-toggle { background: var(--acid); color: var(--ink); box-shadow: 5px 5px 0 var(--pink); text-transform: uppercase; }
+
+/* Painéis na paleta zine: tipografia de impacto nos números e títulos, texto corrido legível */
+.panel-experience.palette-zine .panel-hero h1 { font-family: var(--f-block); font-weight: 400; text-transform: uppercase; letter-spacing: 0; line-height: 1; }
+.panel-experience.palette-zine .panel-card h3 { font-family: var(--f-type) !important; font-weight: 700; text-transform: uppercase; letter-spacing: 0 !important; color: var(--panel-primary); }
+.panel-experience.palette-zine .panel-card { border-radius: 0 !important; background: #231a33 !important; border: 2px solid #3d2e56 !important; box-shadow: 6px 6px 0 #3d2e56 !important; }
+.panel-experience.palette-zine .panel-section:not(.is-editable):hover .panel-card { border-color: var(--panel-primary) !important; box-shadow: 10px 10px 0 var(--panel-primary) !important; }
+.panel-experience.palette-zine .panel-card[data-type="kpis"] > div:last-child > div > div:nth-child(3) { font-family: var(--f-block); font-weight: 400 !important; letter-spacing: 0 !important; }
+.panel-experience.palette-zine .panel-start,
+.panel-experience.palette-zine .motion-punch button { border-radius: 0 !important; font-family: var(--f-type) !important; text-transform: uppercase; }
+.panel-experience.palette-zine .panel-start { background: var(--panel-primary); color: #1a1326; }
+.panel-experience.palette-zine .motion-marquee { font-family: var(--f-block); }
+.panel-experience.palette-zine .motion-marquee span { font-weight: 400; }
+.panel-experience.palette-zine .motion-orbs i { opacity: .16; }
+.app-shell main button p { text-transform: none; font-family: Arial, Helvetica, sans-serif; font-weight: 400; }

@@ -8,6 +8,14 @@ export const LAYOUTS = {
   gallery: { label: 'Galeria de insights', description: 'Uma descoberta por vez, com espaço para observar.' },
   spotlight: { label: 'Em foco', description: 'A evidência principal abre caminho para o aprofundamento.' },
   ledger: { label: 'Caderno de análise', description: 'Uma leitura organizada para comparar e consultar.' },
+  'war-room': { label: 'Sala de comando', description: 'Métricas densas, alertas e status em tempo real.' },
+  canvas: { label: 'Tela livre', description: 'Blocos assimétricos e destaques visuais criativos.' },
+  briefing: { label: 'Briefing executivo', description: 'Conclusão, evidência-chave e recomendação.' },
+  catalog: { label: 'Catálogo', description: 'Fichas padronizadas com detalhes por item.' },
+  chronicle: { label: 'Crônica', description: 'Evolução cronológica narrada como história.' },
+  operations: { label: 'Painel operacional', description: 'Métricas compactas, progresso e alertas.' },
+  magazine: { label: 'Magazine', description: 'Editorial com destaques, citações e impacto visual.' },
+  scoresheet: { label: 'Ficha de avaliação', description: 'Scores, progresso e benchmarks estruturados.' },
 };
 
 export const DESIGN_OPTIONS = {
@@ -99,6 +107,20 @@ export function sectionSpan(section, index, layout, design) {
   if (layout === 'editorial') return ['narrative', 'charts', 'table', 'timeline'].includes(section.type) ? 'wide' : 'narrow';
   if (layout === 'executive' && index === 0) return 'full';
   if (layout === 'analytical') return section.type === 'charts' || section.size === 'large' ? 'wide' : 'narrow';
+  if (layout === 'war-room') return ['kpis', 'metrics-grid', 'gauge', 'progress'].includes(section.type) ? 'half' : section.size === 'full' ? 'full' : 'half';
+  if (layout === 'canvas') {
+    const pattern = ['wide', 'narrow', 'half', 'full', 'narrow', 'wide'];
+    return pattern[index % pattern.length];
+  }
+  if (layout === 'briefing') return index === 0 ? 'full' : 'half';
+  if (layout === 'catalog') return 'half';
+  if (layout === 'chronicle') return 'full';
+  if (layout === 'operations') return ['kpis', 'metrics-grid', 'stats'].includes(section.type) ? 'full' : 'half';
+  if (layout === 'magazine') {
+    const pattern = ['full', 'wide', 'narrow', 'half', 'half'];
+    return pattern[index % pattern.length];
+  }
+  if (layout === 'scoresheet') return ['scorecard', 'gauge', 'progress'].includes(section.type) ? 'wide' : 'half';
   if (section.size === 'large') return 'wide';
   return 'half';
 }

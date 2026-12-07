@@ -6,8 +6,8 @@
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: #1a1326;
+  color: #f0eafc;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -84,14 +84,14 @@ body {
 /* ─── Selection ─────────────────────────────────────────────────────────── */
 
 ::selection {
-  background: rgba(59, 130, 246, 0.3);
+  background: rgba(201, 160, 255, 0.3);
   color: inherit;
 }
 
 /* ─── Focus ─────────────────────────────────────────────────────────────── */
 
 :focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.5);
+  outline: 2px solid rgba(201, 160, 255, 0.5);
   outline-offset: 2px;
 }
 

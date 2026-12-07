@@ -624,6 +624,186 @@ export const THEMES = {
     gridPattern: 'matrix',
   },
 
+  'terracotta': {
+    name: 'Terracotta',
+    description: 'Tons terrosos quentes',
+    colors: { primary: '#c2410c', secondary: '#a16207', accent: '#b91c1c', background: '#1c1210', surface: 'rgba(35, 24, 18, 0.9)', surfaceHover: 'rgba(50, 35, 25, 0.95)', text: '#fef2e8', textMuted: '#c4a882', border: 'rgba(194, 65, 12, 0.25)', surfaceGlass: 'rgba(28, 18, 16, 0.7)' },
+    cardStyle: { borderRadius: '10px', backdropFilter: 'blur(8px)', boxShadow: '0 4px 16px rgba(0,0,0,0.3)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #9a3412 0%, #c2410c 50%, #ea580c 100%)',
+    buttonGradient: 'linear-gradient(90deg, #c2410c, #ea580c)', glowEffect: false, animation: 'fade-in', tagBg: 'rgba(194, 65, 12, 0.2)', tagColor: '#fb923c', gridPattern: 'sand',
+  },
+
+  'lavender-mist': {
+    name: 'Lavender Mist',
+    description: 'Lavanda suave e elegante',
+    colors: { primary: '#7c3aed', secondary: '#a78bfa', accent: '#c084fc', background: '#f5f3ff', surface: '#ffffff', surfaceHover: '#ede9fe', text: '#1e1b4b', textMuted: '#6b7280', border: '#ddd6fe', surfaceGlass: 'rgba(255,255,255,0.8)' },
+    cardStyle: { borderRadius: '18px', backdropFilter: 'blur(8px)', boxShadow: '0 4px 16px rgba(124, 58, 237, 0.08)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #7c3aed 0%, #a78bfa 100%)',
+    buttonGradient: 'linear-gradient(90deg, #7c3aed, #a78bfa)', glowEffect: false, animation: 'float', tagBg: '#ede9fe', tagColor: '#6d28d9', gridPattern: 'pastel',
+  },
+
+  'cherry-blossom': {
+    name: 'Cherry Blossom',
+    description: 'Rosa suave inspirado em sakura',
+    colors: { primary: '#ec4899', secondary: '#f9a8d4', accent: '#be185d', background: '#fff1f2', surface: '#ffffff', surfaceHover: '#fce7f3', text: '#1f2937', textMuted: '#9ca3af', border: '#fecdd3', surfaceGlass: 'rgba(255,255,255,0.8)' },
+    cardStyle: { borderRadius: '20px', backdropFilter: 'blur(6px)', boxShadow: '0 4px 12px rgba(236, 72, 153, 0.08)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #ec4899 0%, #f9a8d4 100%)',
+    buttonGradient: 'linear-gradient(90deg, #ec4899, #f472b6)', glowEffect: false, animation: 'float', tagBg: '#fce7f3', tagColor: '#be185d', gridPattern: 'pastel',
+  },
+
+  'emerald-night': {
+    name: 'Emerald Night',
+    description: 'Esmeralda em fundo escuro',
+    colors: { primary: '#10b981', secondary: '#059669', accent: '#34d399', background: '#021a0f', surface: 'rgba(5, 30, 18, 0.9)', surfaceHover: 'rgba(10, 45, 25, 0.95)', text: '#d1fae5', textMuted: '#6ee7b7', border: 'rgba(16, 185, 129, 0.2)', surfaceGlass: 'rgba(2, 26, 15, 0.7)' },
+    cardStyle: { borderRadius: '14px', backdropFilter: 'blur(14px)', boxShadow: '0 8px 32px rgba(16, 185, 129, 0.12)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #047857 0%, #10b981 50%, #34d399 100%)',
+    buttonGradient: 'linear-gradient(90deg, #059669, #10b981)', glowEffect: true, animation: 'pulse-slow', tagBg: 'rgba(16, 185, 129, 0.15)', tagColor: '#6ee7b7', gridPattern: 'forest',
+  },
+
+  'nordic-frost': {
+    name: 'Nordic Frost',
+    description: 'Nórdico frio e minimalista',
+    colors: { primary: '#94a3b8', secondary: '#cbd5e1', accent: '#64748b', background: '#f8fafc', surface: '#ffffff', surfaceHover: '#f1f5f9', text: '#0f172a', textMuted: '#64748b', border: '#e2e8f0', surfaceGlass: 'rgba(255,255,255,0.9)' },
+    cardStyle: { borderRadius: '6px', backdropFilter: 'none', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #64748b 0%, #94a3b8 100%)',
+    buttonGradient: 'linear-gradient(90deg, #475569, #64748b)', glowEffect: false, animation: 'fade-in', tagBg: '#f1f5f9', tagColor: '#475569', gridPattern: 'grid',
+  },
+
+  'solar-flare': {
+    name: 'Solar Flare',
+    description: 'Explosão solar com tons intensos',
+    colors: { primary: '#f59e0b', secondary: '#ef4444', accent: '#fbbf24', background: '#0a0500', surface: 'rgba(20, 12, 5, 0.9)', surfaceHover: 'rgba(35, 20, 8, 0.95)', text: '#fefce8', textMuted: '#a8a29e', border: 'rgba(245, 158, 11, 0.3)', surfaceGlass: 'rgba(10, 5, 0, 0.7)' },
+    cardStyle: { borderRadius: '12px', backdropFilter: 'blur(10px)', boxShadow: '0 6px 24px rgba(245, 158, 11, 0.15)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #fbbf24 100%)',
+    buttonGradient: 'linear-gradient(90deg, #f59e0b, #fbbf24)', glowEffect: true, animation: 'glow', tagBg: 'rgba(245, 158, 11, 0.2)', tagColor: '#fde68a', gridPattern: 'sunset',
+  },
+
+  'deep-purple': {
+    name: 'Deep Purple',
+    description: 'Roxo profundo e misterioso',
+    colors: { primary: '#9333ea', secondary: '#7e22ce', accent: '#d946ef', background: '#0c0015', surface: 'rgba(15, 5, 25, 0.9)', surfaceHover: 'rgba(25, 10, 40, 0.95)', text: '#f3e8ff', textMuted: '#a78bfa', border: 'rgba(147, 51, 234, 0.25)', surfaceGlass: 'rgba(12, 0, 21, 0.7)' },
+    cardStyle: { borderRadius: '16px', backdropFilter: 'blur(16px)', boxShadow: '0 8px 32px rgba(147, 51, 234, 0.15)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #6b21a8 0%, #9333ea 50%, #d946ef 100%)',
+    buttonGradient: 'linear-gradient(90deg, #7e22ce, #9333ea)', glowEffect: true, animation: 'pulse-slow', tagBg: 'rgba(147, 51, 234, 0.2)', tagColor: '#d8b4fe', gridPattern: 'stars',
+  },
+
+  'ocean-breeze': {
+    name: 'Ocean Breeze',
+    description: 'Brisa oceânica clara',
+    colors: { primary: '#0ea5e9', secondary: '#38bdf8', accent: '#06b6d4', background: '#f0f9ff', surface: '#ffffff', surfaceHover: '#e0f2fe', text: '#0c4a6e', textMuted: '#64748b', border: '#bae6fd', surfaceGlass: 'rgba(255,255,255,0.8)' },
+    cardStyle: { borderRadius: '16px', backdropFilter: 'blur(6px)', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.08)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #0284c7 0%, #0ea5e9 50%, #38bdf8 100%)',
+    buttonGradient: 'linear-gradient(90deg, #0284c7, #0ea5e9)', glowEffect: false, animation: 'wave', tagBg: '#e0f2fe', tagColor: '#0284c7', gridPattern: 'waves',
+  },
+
+  'blood-moon': {
+    name: 'Blood Moon',
+    description: 'Carmesim intenso em fundo escuro',
+    colors: { primary: '#dc2626', secondary: '#991b1b', accent: '#f87171', background: '#0a0000', surface: 'rgba(20, 5, 5, 0.9)', surfaceHover: 'rgba(35, 10, 10, 0.95)', text: '#fef2f2', textMuted: '#a1a1aa', border: 'rgba(220, 38, 38, 0.25)', surfaceGlass: 'rgba(10, 0, 0, 0.7)' },
+    cardStyle: { borderRadius: '8px', backdropFilter: 'blur(10px)', boxShadow: '0 6px 24px rgba(220, 38, 38, 0.12)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #991b1b 0%, #dc2626 50%, #f87171 100%)',
+    buttonGradient: 'linear-gradient(90deg, #b91c1c, #dc2626)', glowEffect: true, animation: 'pulse-slow', tagBg: 'rgba(220, 38, 38, 0.2)', tagColor: '#fca5a5', gridPattern: 'lines',
+  },
+
+  'mint-fresh': {
+    name: 'Mint Fresh',
+    description: 'Menta fresca e vibrante',
+    colors: { primary: '#14b8a6', secondary: '#2dd4bf', accent: '#0d9488', background: '#f0fdfa', surface: '#ffffff', surfaceHover: '#ccfbf1', text: '#134e4a', textMuted: '#5eead4', border: '#99f6e4', surfaceGlass: 'rgba(255,255,255,0.8)' },
+    cardStyle: { borderRadius: '14px', backdropFilter: 'blur(6px)', boxShadow: '0 4px 12px rgba(20, 184, 166, 0.08)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #2dd4bf 100%)',
+    buttonGradient: 'linear-gradient(90deg, #0d9488, #14b8a6)', glowEffect: false, animation: 'float', tagBg: '#ccfbf1', tagColor: '#0d9488', gridPattern: 'none',
+  },
+
+  'noir': {
+    name: 'Noir',
+    description: 'Preto e branco cinematográfico',
+    colors: { primary: '#e5e7eb', secondary: '#9ca3af', accent: '#f3f4f6', background: '#000000', surface: 'rgba(10, 10, 10, 0.95)', surfaceHover: 'rgba(20, 20, 20, 0.95)', text: '#f9fafb', textMuted: '#6b7280', border: 'rgba(255,255,255,0.08)', surfaceGlass: 'rgba(0,0,0,0.8)' },
+    cardStyle: { borderRadius: '0px', backdropFilter: 'none', boxShadow: 'none', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #374151 0%, #9ca3af 50%, #e5e7eb 100%)',
+    buttonGradient: 'linear-gradient(90deg, #4b5563, #6b7280)', glowEffect: false, animation: 'fade-in', tagBg: 'rgba(255,255,255,0.08)', tagColor: '#d1d5db', gridPattern: 'grid',
+  },
+
+  'tropical': {
+    name: 'Tropical',
+    description: 'Tropical vibrante com cores vivas',
+    colors: { primary: '#06b6d4', secondary: '#f97316', accent: '#84cc16', background: '#042f2e', surface: 'rgba(10, 55, 50, 0.9)', surfaceHover: 'rgba(15, 70, 65, 0.95)', text: '#ecfdf5', textMuted: '#86efac', border: 'rgba(6, 182, 212, 0.25)', surfaceGlass: 'rgba(4, 47, 46, 0.7)' },
+    cardStyle: { borderRadius: '18px', backdropFilter: 'blur(12px)', boxShadow: '0 6px 24px rgba(0,0,0,0.3)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #06b6d4 0%, #84cc16 50%, #f97316 100%)',
+    buttonGradient: 'linear-gradient(90deg, #06b6d4, #0891b2)', glowEffect: true, animation: 'float', tagBg: 'rgba(6, 182, 212, 0.15)', tagColor: '#67e8f9', gridPattern: 'leaves',
+  },
+
+  'blueprint': {
+    name: 'Blueprint',
+    description: 'Planta técnica sobre azul',
+    colors: { primary: '#93c5fd', secondary: '#60a5fa', accent: '#bfdbfe', background: '#0c1e3a', surface: 'rgba(15, 35, 65, 0.9)', surfaceHover: 'rgba(20, 45, 80, 0.95)', text: '#dbeafe', textMuted: '#7dd3fc', border: 'rgba(147, 197, 253, 0.2)', surfaceGlass: 'rgba(12, 30, 58, 0.7)' },
+    cardStyle: { borderRadius: '2px', backdropFilter: 'none', boxShadow: 'none', borderWidth: '1px', borderStyle: 'dashed' },
+    headerGradient: 'linear-gradient(90deg, #2563eb 0%, #60a5fa 100%)',
+    buttonGradient: 'linear-gradient(90deg, #3b82f6, #60a5fa)', glowEffect: false, animation: 'fade-in', tagBg: 'rgba(147, 197, 253, 0.15)', tagColor: '#bfdbfe', gridPattern: 'grid',
+  },
+
+  'rose-gold': {
+    name: 'Rose Gold',
+    description: 'Rosé dourado elegante',
+    colors: { primary: '#e879a0', secondary: '#d4a76a', accent: '#f0b4c8', background: '#1a1014', surface: 'rgba(30, 20, 24, 0.9)', surfaceHover: 'rgba(45, 30, 36, 0.95)', text: '#fde8ef', textMuted: '#c8a0b0', border: 'rgba(232, 121, 160, 0.25)', surfaceGlass: 'rgba(26, 16, 20, 0.7)' },
+    cardStyle: { borderRadius: '14px', backdropFilter: 'blur(10px)', boxShadow: '0 6px 24px rgba(232, 121, 160, 0.1)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #d4a76a 0%, #e879a0 100%)',
+    buttonGradient: 'linear-gradient(90deg, #e879a0, #d4a76a)', glowEffect: true, animation: 'shimmer', tagBg: 'rgba(232, 121, 160, 0.15)', tagColor: '#f0b4c8', gridPattern: 'none',
+  },
+
+  'acid-green': {
+    name: 'Acid Green',
+    description: 'Verde ácido sobre preto',
+    colors: { primary: '#84cc16', secondary: '#a3e635', accent: '#65a30d', background: '#050a00', surface: 'rgba(10, 15, 5, 0.9)', surfaceHover: 'rgba(15, 25, 8, 0.95)', text: '#ecfccb', textMuted: '#86efac', border: 'rgba(132, 204, 22, 0.2)', surfaceGlass: 'rgba(5, 10, 0, 0.7)' },
+    cardStyle: { borderRadius: '4px', backdropFilter: 'blur(6px)', boxShadow: '0 0 10px rgba(132, 204, 22, 0.1)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #65a30d 0%, #84cc16 50%, #a3e635 100%)',
+    buttonGradient: 'linear-gradient(90deg, #65a30d, #84cc16)', glowEffect: true, animation: 'neon', tagBg: 'rgba(132, 204, 22, 0.15)', tagColor: '#bef264', gridPattern: 'matrix',
+  },
+
+  'peach-cream': {
+    name: 'Peach Cream',
+    description: 'Pêssego cremoso e acolhedor',
+    colors: { primary: '#f97316', secondary: '#fb923c', accent: '#ea580c', background: '#fffbeb', surface: '#ffffff', surfaceHover: '#fef3c7', text: '#451a03', textMuted: '#a8a29e', border: '#fed7aa', surfaceGlass: 'rgba(255,255,255,0.8)' },
+    cardStyle: { borderRadius: '20px', backdropFilter: 'blur(6px)', boxShadow: '0 4px 12px rgba(249, 115, 22, 0.08)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(135deg, #ea580c 0%, #f97316 50%, #fb923c 100%)',
+    buttonGradient: 'linear-gradient(90deg, #ea580c, #f97316)', glowEffect: false, animation: 'float', tagBg: '#fef3c7', tagColor: '#c2410c', gridPattern: 'none',
+  },
+
+  'steel-grey': {
+    name: 'Steel Grey',
+    description: 'Cinza industrial e robusto',
+    colors: { primary: '#6b7280', secondary: '#9ca3af', accent: '#4b5563', background: '#111827', surface: 'rgba(31, 41, 55, 0.9)', surfaceHover: 'rgba(55, 65, 81, 0.95)', text: '#f3f4f6', textMuted: '#9ca3af', border: 'rgba(107, 114, 128, 0.3)', surfaceGlass: 'rgba(17, 24, 39, 0.7)' },
+    cardStyle: { borderRadius: '6px', backdropFilter: 'blur(8px)', boxShadow: '0 2px 8px rgba(0,0,0,0.3)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #374151 0%, #6b7280 100%)',
+    buttonGradient: 'linear-gradient(90deg, #4b5563, #6b7280)', glowEffect: false, animation: 'fade-in', tagBg: 'rgba(107, 114, 128, 0.2)', tagColor: '#d1d5db', gridPattern: 'grid',
+  },
+
+  'neon-violet': {
+    name: 'Neon Violet',
+    description: 'Violeta neon vibrante',
+    colors: { primary: '#a855f7', secondary: '#7c3aed', accent: '#e879f9', background: '#0a0012', surface: 'rgba(12, 5, 20, 0.9)', surfaceHover: 'rgba(20, 10, 35, 0.95)', text: '#f5f3ff', textMuted: '#8b8b9e', border: 'rgba(168, 85, 247, 0.3)', surfaceGlass: 'rgba(10, 0, 18, 0.7)' },
+    cardStyle: { borderRadius: '12px', backdropFilter: 'blur(14px)', boxShadow: '0 0 20px rgba(168, 85, 247, 0.15), 0 8px 32px rgba(0,0,0,0.5)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #7c3aed 0%, #a855f7 50%, #e879f9 100%)',
+    buttonGradient: 'linear-gradient(90deg, #7c3aed, #a855f7)', glowEffect: true, animation: 'neon', tagBg: 'rgba(168, 85, 247, 0.2)', tagColor: '#d8b4fe', gridPattern: 'neon',
+  },
+
+  'autumn-leaf': {
+    name: 'Autumn Leaf',
+    description: 'Tons outonais quentes',
+    colors: { primary: '#b45309', secondary: '#a16207', accent: '#dc2626', background: '#1a0f05', surface: 'rgba(30, 20, 10, 0.9)', surfaceHover: 'rgba(45, 30, 15, 0.95)', text: '#fef3c7', textMuted: '#d4a76a', border: 'rgba(180, 83, 9, 0.25)', surfaceGlass: 'rgba(26, 15, 5, 0.7)' },
+    cardStyle: { borderRadius: '10px', backdropFilter: 'blur(8px)', boxShadow: '0 4px 16px rgba(0,0,0,0.3)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #92400e 0%, #b45309 50%, #d97706 100%)',
+    buttonGradient: 'linear-gradient(90deg, #92400e, #b45309)', glowEffect: false, animation: 'fade-in', tagBg: 'rgba(180, 83, 9, 0.2)', tagColor: '#fbbf24', gridPattern: 'sand',
+  },
+
+  'electric-blue': {
+    name: 'Electric Blue',
+    description: 'Azul elétrico puro',
+    colors: { primary: '#2563eb', secondary: '#1d4ed8', accent: '#3b82f6', background: '#000814', surface: 'rgba(5, 10, 25, 0.9)', surfaceHover: 'rgba(10, 20, 45, 0.95)', text: '#eff6ff', textMuted: '#93c5fd', border: 'rgba(37, 99, 235, 0.25)', surfaceGlass: 'rgba(0, 8, 20, 0.7)' },
+    cardStyle: { borderRadius: '10px', backdropFilter: 'blur(14px)', boxShadow: '0 0 20px rgba(37, 99, 235, 0.15), 0 8px 32px rgba(0,0,0,0.5)', borderWidth: '1px', borderStyle: 'solid' },
+    headerGradient: 'linear-gradient(90deg, #1d4ed8 0%, #2563eb 50%, #3b82f6 100%)',
+    buttonGradient: 'linear-gradient(90deg, #1d4ed8, #2563eb)', glowEffect: true, animation: 'pulse-slow', tagBg: 'rgba(37, 99, 235, 0.2)', tagColor: '#93c5fd', gridPattern: 'lines',
+  },
+
   // TEMA PADRÃO (fallback)
   'default': {
     name: 'Default',
@@ -697,4 +877,32 @@ export function getThemeCSSVariables(theme) {
     --theme-shadow: ${theme.cardStyle.boxShadow};
     --theme-glow: ${theme.glowEffect ? 'true' : 'false'};
   `;
+}
+
+/* Identidade da landing page para os painéis: mesma base, 4 combinações de destaque. */
+const ZINE_ACCENTS = [
+  ['#ffe566', '#c9a0ff', '#ff7b7b'],
+  ['#c9a0ff', '#ffe566', '#ff7b7b'],
+  ['#ff7b7b', '#c9a0ff', '#ffe566'],
+  ['#ffe566', '#ff7b7b', '#c9a0ff'],
+];
+
+export function getZineTheme(seed = '') {
+  const hash = Array.from(String(seed)).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const [primary, secondary, accent] = ZINE_ACCENTS[hash % ZINE_ACCENTS.length];
+  const base = THEMES.default;
+  return {
+    ...base,
+    name: 'Zine',
+    colors: {
+      ...base.colors, primary, secondary, accent,
+      background: '#1a1326', surface: '#231a33', surfaceHover: '#2d2242',
+      text: '#f0eafc', textMuted: '#a99cc4', border: '#3d2e56',
+    },
+    cardStyle: { ...base.cardStyle, borderRadius: '0px', boxShadow: `6px 6px 0 ${primary}` },
+    headerGradient: `linear-gradient(90deg, ${primary}, ${secondary})`,
+    buttonGradient: `linear-gradient(90deg, ${primary}, ${primary})`,
+    tagBg: '#231a33',
+    tagColor: primary,
+  };
 }

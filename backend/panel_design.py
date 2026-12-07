@@ -14,6 +14,14 @@ PROFILES = {
     'gallery': ('gallery', ['mono', 'galaxy', 'arctic-ice'], ['sans', 'serif'], ['center', 'statement'], 'Trate cada descoberta como uma peça: uma ideia clara por seção, com espaço visual.'),
     'focus': ('spotlight', ['midnight', 'dark-premium', 'health-wellness'], ['humanist', 'sans'], ['statement', 'banner'], 'Dê protagonismo à evidência central e use as demais seções para aprofundá-la.'),
     'ledger': ('ledger', ['corporate-clean', 'desert-sand', 'neon-dark'], ['mono', 'sans'], ['split', 'banner'], 'Organize uma leitura precisa, com comparações e detalhes verificáveis.'),
+    'radar-room': ('war-room', ['neon-dark', 'cyberpunk', 'electric-blue'], ['mono', 'sans'], ['banner', 'split'], 'Monte um painel de comando: métricas densas, alertas e status em tempo real.'),
+    'canvas': ('canvas', ['lavender-mist', 'cherry-blossom', 'peach-cream'], ['humanist', 'sans'], ['center', 'banner'], 'Distribua as descobertas como uma tela livre: blocos assimétricos, destaques visuais.'),
+    'briefing': ('briefing', ['noir', 'steel-grey', 'nordic-frost'], ['sans', 'serif'], ['statement', 'split'], 'Resuma para decisores: conclusão, evidência-chave e recomendação, sem desvios.'),
+    'catalog': ('catalog', ['terracotta', 'autumn-leaf', 'desert-sand'], ['serif', 'humanist'], ['center', 'statement'], 'Liste e classifique elementos como um catálogo: ficha por item, com detalhes padronizados.'),
+    'timeline-story': ('chronicle', ['deep-purple', 'blood-moon', 'tropical'], ['serif', 'humanist'], ['banner', 'center'], 'Narre a evolução cronológica como uma história: cada marco com contexto e consequência.'),
+    'dashboard-ops': ('operations', ['blueprint', 'acid-green', 'neon-violet'], ['mono', 'sans'], ['split', 'banner'], 'Painel operacional: métricas compactas, barras de progresso e alertas lado a lado.'),
+    'magazine': ('magazine', ['rose-gold', 'solar-flare', 'ocean-breeze'], ['humanist', 'serif'], ['banner', 'statement'], 'Diagramação editorial com destaques visuais, citações e imagens de impacto.'),
+    'scoresheet': ('scoresheet', ['emerald-night', 'mint-fresh', 'arctic-ice'], ['sans', 'mono'], ['split', 'center'], 'Avaliação estruturada: scores, barras de progresso e indicadores com benchmarks.'),
 }
 
 _lock = threading.Lock()
