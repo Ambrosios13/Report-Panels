@@ -4,6 +4,8 @@ import secrets
 import threading
 from collections import deque
 
+from panel_structure import FAMILY_ARC, arc_for, editorial_rules
+
 
 PROFILES = {
     'atlas': ('analytical', ['midnight', 'arctic-ice', 'ocean-deep'], ['sans', 'mono'], ['split', 'banner'], 'Compare as evidências e destaque relações entre os dados.'),
@@ -18,6 +20,17 @@ PROFILES = {
 
 _lock = threading.Lock()
 _recent = deque(maxlen=16)
+
+SITE_STYLES = {
+    'atlas': ('mono', 'outline', 'rail', 'grid', 'balanced'),
+    'journal': ('serif', 'paper', 'rail', 'quiet', 'alternating'),
+    'prism': ('sans', 'soft', 'tabs', 'halo', 'alternating'),
+    'bulletin': ('sans', 'paper', 'tabs', 'quiet', 'featured'),
+    'chapters': ('humanist', 'paper', 'tabs', 'lines', 'balanced'),
+    'gallery': ('serif', 'outline', 'tabs', 'quiet', 'balanced'),
+    'focus': ('sans', 'soft', 'tabs', 'halo', 'featured'),
+    'ledger': ('mono', 'outline', 'rail', 'grid', 'balanced'),
+}
 
 
 def choose_design(storage):
@@ -41,7 +54,7 @@ def choose_design(storage):
         family = secrets.choice([key for key in PROFILES if key not in excluded])
         layout, themes, fonts, heroes, direction = PROFILES[family]
         design = {
-            'version': 1, 'edition': secrets.token_hex(8), 'family': family,
+            'version': 2, 'edition': secrets.token_hex(8), 'family': family,
             'layout': layout, 'theme': secrets.choice(themes),
             'typography': secrets.choice(fonts), 'hero': secrets.choice(heroes),
             'surface': secrets.choice(['paper', 'outline', 'soft']),
@@ -50,7 +63,11 @@ def choose_design(storage):
             'decoration': secrets.choice(['grid', 'halo', 'lines', 'quiet']),
             'rhythm': secrets.choice(['balanced', 'alternating', 'featured']),
             'direction': direction,
+            'arc': FAMILY_ARC[family],
         }
+        design.update(dict(zip(
+            ['typography', 'surface', 'navigation', 'decoration', 'rhythm'], SITE_STYLES[family]
+        )))
         _recent.appendleft(design.copy())
         return design
 
@@ -61,4 +78,16 @@ def design_prompt(design):
             + '\nUse o layout e o tema desta direção. Varie títulos, abertura e seleção de tipos conforme o conteúdo. '
             'A direção não autoriza inventar fatos nem mudar a ordem temporal ou o significado dos dados. '
             'Use colspan=2/size=full só quando a seção realmente precisar de toda a largura; '
-            'prefira normal e large para permitir composições variadas.')
+            'prefira normal e large para permitir composições variadas. '
+            'O site abre com uma landing de uma única tela, seguida pela análise completa. '
+            'Inclua landing: {headline, teaser, eyebrow, topics}. A landing é uma capa visual com gancho, '
+            'não um resumo ou índice. headline: até 70 caracteres, desperte curiosidade sobre o assunto real; '
+            'teaser: até 120 caracteres, convide a explorar a questão sem repetir o título; '
+            'eyebrow: tema em 2-4 palavras; topics: até 3 conceitos curtos extraídos do documento. '
+            'Evite frases genéricas, clickbait, promessas ou números que o documento não sustente. '
+            'Use title conciso (até 80 caracteres), introduction curta (até 180 caracteres) e '
+            'key_takeaway de até 140 caracteres. Preserve os detalhes nas seções, sem omitir fatos. '
+            'A família define a composição: atlas usa observatório e instrumentos; journal usa jornal e colunas; '
+            'prism usa mosaico; bulletin usa briefing e faixa de indicadores; chapters usa prólogo e etapas; '
+            'gallery usa exposição e molduras; focus usa pôster e destaque; ledger usa dossiê e índice técnico.'
+            '\n\n' + editorial_rules(arc_for(design)))

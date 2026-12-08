@@ -1,3 +1,4 @@
+import { parseDelimitedText } from './tabularData';
 // Bridge saved panels and the generation contract to the existing renderers.
 export const LAYOUTS = {
   executive: { label: 'Visão executiva', description: 'O essencial, as evidências e os próximos passos.' },
@@ -10,7 +11,17 @@ export const LAYOUTS = {
   ledger: { label: 'Caderno de análise', description: 'Uma leitura organizada para comparar e consultar.' },
 };
 
+// Logical role of each section (backend/panel_structure.py orders them by reading arc).
+export const ROLE_LABELS = {
+  sintese: 'Síntese', contexto: 'Contexto', indicadores: 'Indicadores', achados: 'Achados',
+  cronologia: 'Cronologia', condicoes: 'Condições', riscos: 'Pontos de atenção',
+  decisoes: 'Decisões', acoes: 'Próximos passos', referencia: 'Referência',
+};
+
+export const roleLabel = section => ROLE_LABELS[section?.role] || '';
+
 export const DESIGN_OPTIONS = {
+  family: ['atlas', 'journal', 'prism', 'bulletin', 'chapters', 'gallery', 'focus', 'ledger'],
   typography: ['sans', 'serif', 'humanist', 'mono'],
   hero: ['split', 'banner', 'center', 'statement'],
   surface: ['paper', 'outline', 'soft'],
@@ -20,10 +31,26 @@ export const DESIGN_OPTIONS = {
   rhythm: ['balanced', 'alternating', 'featured'],
 };
 
+export const SITE_FAMILIES = {
+  atlas: { label: 'Observatório', layout: 'analytical' },
+  journal: { label: 'Edição especial', layout: 'editorial' },
+  prism: { label: 'Perspectivas', layout: 'mosaic' },
+  bulletin: { label: 'Visão estratégica', layout: 'executive' },
+  chapters: { label: 'Uma jornada de descobertas', layout: 'journey' },
+  gallery: { label: 'Coleção de evidências', layout: 'gallery' },
+  focus: { label: 'Em primeiro plano', layout: 'spotlight' },
+  ledger: { label: 'Caderno de análise', layout: 'ledger' },
+};
+
+export function resolveFamily(panels) {
+  if (SITE_FAMILIES[panels.design?.family]) return panels.design.family;
+  return Object.keys(SITE_FAMILIES).find(key => SITE_FAMILIES[key].layout === resolveLayout(panels)) || 'bulletin';
+}
+
 export function resolveDesign(panels) {
   if (!panels.design || !Object.keys(panels.design).length) return null;
   return Object.fromEntries(Object.entries(DESIGN_OPTIONS).map(([key, options]) =>
-    [key, options.includes(panels.design[key]) ? panels.design[key] : options[0]]));
+    [key, options.includes(panels.design[key]) ? panels.design[key] : key === 'family' ? resolveFamily(panels) : options[0]]));
 }
 
 export function sectionTreatment(section, index, design) {
@@ -51,6 +78,13 @@ export function normalizeSections(panels) {
   return source.map((section, index) => {
     const content = typeof section.content === 'string' ? { text: section.content } : { ...(section.content || {}) };
     let type = section.type;
+    const tabular = type === 'narrative' ? parseDelimitedText(content.text) : null;
+    if (tabular) { type = 'table'; Object.assign(content, tabular, { originalText: content.text }); delete content.text; }
+    if (type === 'table' && Array.isArray(content.data) && content.data.length && Object.keys(content.data[0]).length === 1) {
+      const key = Object.keys(content.data[0])[0];
+      const recovered = parseDelimitedText([key, ...content.data.map(row => row[key])].join('\n'));
+      if (recovered) Object.assign(content, recovered);
+    }
     if (!content.data && aliases[type]) content.data = content[aliases[type]];
     if (['charts', 'pie', 'table', 'comparison'].includes(type)) {
       const key = { charts: 'chart_data', pie: 'chart_data', table: 'table_data', comparison: 'comparison_data' }[type];
@@ -80,7 +114,7 @@ export function normalizeSections(panels) {
     }));
     if (type === 'radar' || type === 'pie') content.data = array(content.data).map(item => ({ ...item, name: item.name || item.label }));
     if (type === 'matrix') content.data = array(content.data).map(item => ({ ...item, description: item.description || array(item.items).join(' • ') }));
-    return { ...section, type, content, id: `section-${index}`, order: Number.isFinite(section.order) ? section.order : index };
+    return { ...section, ...(tabular ? { size: 'full' } : {}), type, content, id: `section-${index}`, order: Number.isFinite(section.order) ? section.order : index };
   }).sort((a, b) => a.order - b.order);
 }
 

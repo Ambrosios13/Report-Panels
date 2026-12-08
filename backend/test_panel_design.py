@@ -47,6 +47,16 @@ class DesignTests(unittest.TestCase):
             self.assertIn(design['theme'], brief)
             self.assertIn('não autoriza inventar fatos', brief)
 
+    def test_site_families_have_coherent_persisted_styles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for _ in range(16):
+                design = panel_design.choose_design(Path(directory))
+                self.assertEqual(design['version'], 2)
+                self.assertEqual(tuple(design[key] for key in
+                    ['typography', 'surface', 'navigation', 'decoration', 'rhythm']),
+                    panel_design.SITE_STYLES[design['family']])
+                self.assertIn('landing de uma única tela', panel_design.design_prompt(design))
+
 
 if __name__ == '__main__':
     unittest.main()

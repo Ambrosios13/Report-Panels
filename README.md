@@ -14,7 +14,7 @@ Esse registro descreve **como o software foi desenvolvido**. Para gerar painéis
 
 ## Recursos atuais
 
-- Upload de **PDF, DOCX, TXT, CSV e JSON**.
+- Upload de **PDF, DOCX, TXT, CSV, JSON e Markdown (.md/.markdown)**.
 - Análise do texto por um modelo servido por API compatível com OpenAI, como vLLM.
 - **16 tipos de seção:** narrativa, KPIs, gráficos, pizza/rosca, tabela, comparação, linha do tempo, scorecard, estatísticas, funil, pirâmide, medidor, radar, citação, lista e matriz.
 - **8 composições**, com hierarquia e distribuição de conteúdo diferentes.

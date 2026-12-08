@@ -4,10 +4,15 @@
  * tipografia refinada e consistência visual em todas as seções.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { LAYOUTS, resolveLayout, normalizeSections, sectionSpan, resolveDesign, sectionTreatment } from '../panelModel';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { LAYOUTS, resolveLayout, normalizeSections, sectionSpan, resolveDesign, sectionTreatment, resolveFamily, roleLabel } from '../panelModel';
+import { renderMarkdown, renderInlineMarkdown, panelToMarkdown } from '../markdownText';
 import './PanelDashboard.css';
 import './PanelIdentity.css';
+import PanelLanding from './PanelLanding';
+import DataExplorer from './DataExplorer';
+import DocumentFindings from './DocumentFindings';
+import './PanelPolish.css';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
   ComposedChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
@@ -141,7 +146,7 @@ const sectionHeader = (theme, icon, title, iconSize = 18) => {
 /* ─── Section wrapper ────────────────────────────────────────────────────── */
 
 const SectionWrapper = ({ theme, section, children }) => {
-  const { title, type } = section;
+  const { title, type, content } = section;
   const iconMap = {
     narrative: <MessageSquare size={18} />,
     kpis: <TrendingUpDouble size={18} />,
@@ -160,6 +165,10 @@ const SectionWrapper = ({ theme, section, children }) => {
     list: <List size={18} />,
     matrix: <Grid3X3 size={18} />,
   };
+  const introText = content?.intro;
+  // Every synthesized section keeps the cited original available for checking.
+  const sourceText = content?.source_text;
+
   return (
     <div className="panel-card" data-type={type} style={{
       ...premiumCard(theme),
@@ -169,7 +178,19 @@ const SectionWrapper = ({ theme, section, children }) => {
       {gradientAccent(theme, 'top', 3)}
       {sectionHeader(theme, iconMap[type], title)}
 
+      {introText && (
+        <div style={{ marginBottom: 14 }}>
+          {renderMarkdown(typeof introText === 'string' ? introText : safeRender(introText), theme)}
+        </div>
+      )}
+
       {children}
+
+      {sourceText && <details className="panel-source-evidence">
+        <summary>Consultar trecho original</summary>
+        <pre>{typeof sourceText === 'string' ? sourceText : safeRender(sourceText)}</pre>
+      </details>}
+
     </div>
   );
 };
@@ -224,43 +245,64 @@ const KPITooltip = ({ theme }) => (props) => {
 
 /* ─── Main Dashboard ────────────────────────────────────────────────────── */
 
-export default function PanelDashboard({ panels, document, theme }) {
+export default function PanelDashboard({ panels, document, theme, editing = false, onLayoutChange }) {
+  const articleRef = useRef(null);
   const sections = useMemo(() => normalizeSections(panels), [panels]);
   const design = useMemo(() => resolveDesign(panels), [panels]);
   const designClasses = design ? Object.entries(design).map(([key, value]) => `design-${key}-${value}`).join(" ") : "";
   const [layout, setLayout] = useState(() => resolveLayout(panels));
   const [activeSection, setActiveSection] = useState('');
+  const [showSourceDoc, setShowSourceDoc] = useState(false);
   const chartColors = generateChartColors(theme);
   const tColors = trendColorMap(theme);
   const [readingProgress, setReadingProgress] = useState(0);
-  useEffect(() => { setLayout(resolveLayout(panels)); }, [panels]);
+  useEffect(() => { setLayout(resolveLayout(panels)); }, [panels, editing]);
   useEffect(() => {
     if (!window.IntersectionObserver) return;
+    const preview = articleRef.current?.closest('.panel-editor-preview');
+    const root = preview && window.getComputedStyle(preview).overflowY === 'auto' ? preview : null;
     const observer = new IntersectionObserver(entries => {
       const visible = entries.filter(entry => entry.isIntersecting);
       if (visible.length) setActiveSection(visible[0].target.id);
-    }, { rootMargin: '-15% 0px -55% 0px' });
+    }, { root, rootMargin: '-15% 0px -55% 0px' });
     sections.forEach(section => {
       const element = window.document.getElementById(section.id);
       if (element) observer.observe(element);
     });
     return () => observer.disconnect();
-  }, [sections, layout]);
+  }, [sections, layout, editing]);
   useEffect(() => {
+    const preview = articleRef.current?.closest('.panel-editor-preview');
     const update = () => {
-      const height = window.document.documentElement.scrollHeight - window.innerHeight;
-      setReadingProgress(height > 0 ? Math.min(100, window.scrollY / height * 100) : 100);
+      const embedded = preview && window.getComputedStyle(preview).overflowY === 'auto';
+      const height = embedded ? preview.scrollHeight - preview.clientHeight : window.document.documentElement.scrollHeight - window.innerHeight;
+      const position = embedded ? preview.scrollTop : window.scrollY;
+      setReadingProgress(height > 0 ? Math.max(0, Math.min(100, position / height * 100)) : 0);
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
+    preview?.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
-    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
-  }, [layout, sections]);
+    return () => { preview?.removeEventListener('scroll', update); window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [layout, sections, editing]);
+  const family = resolveFamily(panels);
   const lead = panels.introduction || panels.subtitle;
   const takeaway = panels.key_takeaway;
   const light = ['Corporate Clean', 'Arctic Ice', 'Pastel', 'Mono', 'Desert Sand', 'Vintage', 'Health Wellness'].includes(theme.name);
+
+  const handleExportMarkdown = () => {
+    const md = panelToMarkdown(panels, sections, document);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement('a');
+    const baseName = (document?.name || panels?.title || 'painel').replace(/\.[^/.]+$/, '');
+    anchor.href = url;
+    anchor.download = `${baseName}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
   return (
-    <article id="panel-top" className={`panel-experience layout-${layout} ${light ? 'panel-light' : 'panel-dark'} ${designClasses}`}  style={{
+    <article ref={articleRef} id="panel-top" className={`panel-experience site-family-${family} layout-${layout} ${light ? 'panel-light' : 'panel-dark'} ${designClasses}`}  style={{
       '--panel-primary': theme.colors.primary, '--panel-accent': theme.colors.accent,
       '--panel-secondary': theme.colors.secondary, '--panel-bg': theme.colors.background,
       '--panel-surface': theme.colors.surface, '--panel-text': theme.colors.text,
@@ -269,36 +311,73 @@ export default function PanelDashboard({ panels, document, theme }) {
     }}>
       <AnimatedBackground />
       <div className="panel-reading-track" aria-hidden="true"><span style={{ width: `${readingProgress}%` }} /></div>
-      <div className="panel-content">
-        <header className="panel-hero">
-          <div className="panel-hero-main">
-            <div className="panel-eyebrow"><span className="panel-edition">{LAYOUTS[layout].label}</span><span>{theme.name}</span></div>
-            <h1>{safeRender(panels.title)}</h1>
-            {lead && <p className="panel-lead">{safeRender(lead)}</p>}
-            <div className="panel-document-meta"><FileText size={15} /><span>{document?.name || 'Documento analisado'}</span><span>{document?.processedAt}</span></div>
-            {sections.length > 0 && <a className="panel-start" href={`#${sections[0].id}`}>Explorar análise</a>}
-          </div>
-          <aside className="panel-cover-note">
-            <span className="panel-note-label">{takeaway ? 'O que merece atenção' : 'Nesta análise'}</span>
-            {takeaway ? <p>{safeRender(takeaway)}</p> : <ul>{sections.slice(0, 3).map(section => <li key={section.id}>{section.title || section.type}</li>)}</ul>}
-            <div className="panel-note-footer"><span>{sections.length} seções</span><span>Leitura interativa</span></div>
-          </aside>
-        </header>
+      <PanelLanding panels={panels} sections={sections} document={document} family={family} editing={editing} />
+      <div id="panel-analysis" className="panel-content" tabIndex={-1}>
+        <div className="site-analysis-intro">
+          <span className="site-kicker">Análise completa</span>
+          <h2>{safeRender(panels.title)}</h2>
+          {lead && <p>{safeRender(lead)}</p>}
+          {takeaway && <p className="site-analysis-takeaway">{safeRender(takeaway)}</p>}
+        </div>
         <div className="panel-toolbar">
           <p>{LAYOUTS[layout].description}</p>
-          <label className="panel-layout-control">Composição
-            <span><select value={layout} onChange={event => setLayout(event.target.value)} aria-label="Composição do painel">
-              {Object.entries(LAYOUTS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-            </select><ChevronRight size={14} aria-hidden="true" /></span>
-          </label>
+          <div className="panel-toolbar-actions">
+            {editing && <label className="panel-layout-control">Prévia da composição
+              <span><select value={layout} onChange={event => setLayout(event.target.value)} aria-label="Composição do painel">
+                {Object.entries(LAYOUTS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
+              </select><ChevronRight size={14} aria-hidden="true" /></span>
+            </label>}
+            {panels.source_text && (
+              <button
+                type="button"
+                className="panel-export-btn"
+                onClick={() => setShowSourceDoc(prev => !prev)}
+                title="Exibir ou ocultar o documento original completo na íntegra"
+              >
+                <FileText size={14} aria-hidden="true" />
+                <span>{showSourceDoc ? 'Ocultar original' : 'Documento na íntegra'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="panel-export-btn"
+              onClick={handleExportMarkdown}
+              title="Exportar painel como Markdown (.md)"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Exportar .md</span>
+            </button>
+          </div>
         </div>
+        {showSourceDoc && panels.source_text && (
+          <section className="panel-source-drawer" aria-label="Conteúdo original na íntegra" style={{
+            ...premiumCard(theme),
+            padding: '22px 26px',
+            marginBottom: 28,
+          }}>
+            {gradientAccent(theme, 'top', 3)}
+            {sectionHeader(theme, <FileText size={18} />, `Conteúdo original na íntegra — ${document?.name || 'Documento'}`)}
+            <pre style={{
+              margin: 0,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              fontSize: 13,
+              lineHeight: 1.75,
+              color: theme.colors.text,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            }}>
+              {panels.source_text}
+            </pre>
+          </section>
+        )}
+        <DocumentFindings findings={panels.findings} sources={panels.metadata?.sources} />
         <div className="panel-body">
           {sections.length > 0 && <nav className="panel-navigation" aria-label="Seções da análise">
             <span className="panel-nav-label">Explore o documento</span>
-            {sections.map(section => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => setActiveSection(section.id)}>{section.title || section.type}</a>)}
+            {sections.map((section, index) => <a key={section.id} href={`#${section.id}`} aria-current={activeSection === section.id ? 'location' : undefined} onClick={() => setActiveSection(section.id)} title={roleLabel(section) || undefined}><span className="panel-nav-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{section.title || roleLabel(section) || section.type}</a>)}
           </nav>}
           {sections.length > 0
-            ? <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} layout={layout} design={design} />
+            ? <DynamicGrid sections={sections} panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} layout={layout} design={design} editing={editing} onLayoutChange={onLayoutChange} />
             : <FallbackView panels={panels} chartColors={chartColors} theme={theme} trendColorMap={tColors} />}
         </div>
         <footer className="panel-footer"><span>{document?.name || 'Análise do documento'}</span><span>Gerado com IA · Confira os dados na fonte</span><a href="#panel-top">Voltar ao início</a></footer>
@@ -347,12 +426,7 @@ function NarrativeSection({ section, data }) {
         borderRadius: '0 12px 12px 0',
         padding: '18px 22px',
       }}>
-        <p style={{
-          fontSize: 14, color: theme.colors.text, lineHeight: 1.85,
-          margin: 0, whiteSpace: 'pre-wrap',
-        }}>
-          {safeRender(text)}
-        </p>
+        {renderMarkdown(typeof text === 'string' ? text : safeRender(text), theme)}
       </div>
     </SectionWrapper>
   );
@@ -563,47 +637,8 @@ function TableSection({ section, data }) {
 
   return (
     <SectionWrapper theme={theme} section={section}>
-      <div style={{ overflowX: 'auto', borderRadius: '10px', border: `1px solid ${theme.colors.border}40` }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr>
-              {headers.map((h, i) => (
-                <th key={i} style={{
-                  padding: '12px 16px',
-                  textAlign: 'left',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: theme.colors.primary,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  borderBottom: `2px solid ${theme.colors.primary}30`,
-                  background: `${theme.colors.primary}06`,
-                }}>
-                  {safeRender(h).replace(/_/g, ' ')}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {tableData.map((row, i) => (
-              <tr key={i} style={{
-                borderTop: `1px solid ${theme.colors.border}30`,
-                transition: 'background 0.2s ease',
-              }}>
-                {headers.map((h, j) => (
-                  <td key={j} style={{
-                    padding: '11px 16px',
-                    color: theme.colors.text,
-                    borderBottom: `1px solid ${theme.colors.border}20`,
-                  }}>
-                    {safeRender(row[h] ?? '')}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataExplorer rows={tableData} headers={headers} title={section.title} />
+      {section.content?.originalText && <details className="panel-source-evidence"><summary>CSV original</summary><pre>{section.content.originalText}</pre></details>}
     </SectionWrapper>
   );
 }
@@ -1102,7 +1137,7 @@ function QuoteSection({ section, data }) {
           lineHeight: 1.7, margin: '0 0 14px 0', position: 'relative',
           zIndex: 1,
         }}>
-          {safeRender(quote)}
+          {renderInlineMarkdown(typeof quote === 'string' ? quote : safeRender(quote), theme)}
         </p>
         {author && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1122,8 +1157,16 @@ function QuoteSection({ section, data }) {
 function ListSection({ section, data }) {
   const { theme } = data;
   const items = section.content?.data || [];
+  const fallbackText = section.content?.text;
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    if (!fallbackText) return null;
+    return (
+      <SectionWrapper theme={theme} section={section}>
+        {renderMarkdown(typeof fallbackText === 'string' ? fallbackText : safeRender(fallbackText), theme)}
+      </SectionWrapper>
+    );
+  }
 
   return (
     <SectionWrapper theme={theme} section={section}>
@@ -1149,8 +1192,8 @@ function ListSection({ section, data }) {
               <Check size={12} color={theme.colors.accent} />
             </div>
             <span style={{ fontSize: 13, color: theme.colors.text, lineHeight: 1.6 }}>
-              {safeRender(item.text || item.label || item.name || item)}
-              {item.description && <span className="panel-list-description">{safeRender(item.description)}</span>}
+              {renderInlineMarkdown(safeRender(item.text || item.label || item.name || item), theme)}
+              {item.description && <span className="panel-list-description">{renderInlineMarkdown(safeRender(item.description), theme)}</span>}
             </span>
           </div>
         ))}
@@ -1232,17 +1275,165 @@ function FallbackSection({ section, data }) {
 
 /* ─── Dynamic Grid Renderer ────────────────────────────────────────────── */
 
-function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap, layout, design }) {
+const SPAN_COLS = { full: 12, wide: 8, half: 6, narrow: 4 };
+
+function DynamicGrid({ sections, panels, chartColors, theme, trendColorMap, layout, design, editing, onLayoutChange }) {
   const { chart_data = [], kpi_data = [], table_data = [], comparison_data = [] } = panels;
   const gridData = { chartColors, theme, trendColorMap, chart_data, kpi_data, table_data, comparison_data };
-  return <div className="panel-grid">
-    {sections.map((section, index) => <section id={section.id} key={section.id}
-      className={`panel-section span-${sectionSpan(section, index, layout, design)} treatment-${sectionTreatment(section, index, design)}`} aria-label={section.title || section.type}>
-      {section.takeaway && <p className="panel-section-takeaway">{safeRender(section.takeaway)}</p>}
-      <SectionRenderer section={section} data={gridData} />
-      {section.content?.description && <p className="panel-section-caption">{safeRender(section.content.description)}</p>}
-    </section>)}
-  </div>;
+
+  const [dragSrc, setDragSrc] = useState(null);
+  const [dragOver, setDragOver] = useState(null);
+  const [resizing, setResizing] = useState(null);
+  const gridRef = useRef(null);
+
+  const getSectionStyle = (section) => {
+    const box = section.box;
+    if (!box) return {};
+    const style = {};
+    if (box.col && box.span) style.gridColumn = `${box.col} / span ${box.span}`;
+    if (box.minHeight) style.minHeight = `${box.minHeight}px`;
+    return style;
+  };
+
+  const onDragStart = (e, index) => {
+    setDragSrc(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  };
+  const onDragOver = useCallback((e, index) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOver(index);
+  }, []);
+  const onDrop = (e, toIndex) => {
+    e.preventDefault();
+    const from = dragSrc;
+    setDragSrc(null);
+    setDragOver(null);
+    if (from === null || from === toIndex) return;
+    const reordered = [...sections];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(toIndex, 0, moved);
+    onLayoutChange?.({ sections: reordered.map((s, i) => ({ id: s.id, order: i })) });
+  };
+  const onDragEnd = () => { setDragSrc(null); setDragOver(null); };
+
+  const startResizeX = useCallback((e, section, index) => {
+    e.stopPropagation(); e.preventDefault();
+    const grid = gridRef.current;
+    if (!grid) return;
+    const colW = grid.getBoundingClientRect().width / 12;
+    const currentSpan = section.box?.span || SPAN_COLS[sectionSpan(section, index, layout, design)] || 6;
+    setResizing({ id: section.id, type: 'x', startX: e.clientX, startSpan: currentSpan, colW, box: section.box || {} });
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }, [layout, design]);
+
+  const startResizeY = useCallback((e, section) => {
+    e.stopPropagation(); e.preventDefault();
+    const sectionEl = e.currentTarget.closest('.panel-section');
+    const h = sectionEl ? sectionEl.getBoundingClientRect().height : 200;
+    setResizing({ id: section.id, type: 'y', startY: e.clientY, startH: section.box?.minHeight || h, box: section.box || {} });
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }, []);
+
+  const onResizeMove = useCallback((e, type) => {
+    if (!resizing || resizing.type !== type) return;
+    // Visual feedback only — final value saved on pointerup
+  }, [resizing]);
+
+  const onResizeUp = useCallback((e, type) => {
+    if (!resizing || resizing.type !== type) return;
+    const { id, box } = resizing;
+    if (type === 'x') {
+      const dx = e.clientX - resizing.startX;
+      const delta = Math.round(dx / resizing.colW);
+      const col = box.col || 1;
+      const newSpan = Math.max(1, Math.min(13 - col, resizing.startSpan + delta));
+      onLayoutChange?.({ sections: [{ id, box: { ...box, col, span: newSpan } }] });
+    } else {
+      const dy = e.clientY - resizing.startY;
+      const newH = Math.max(80, Math.round(resizing.startH + dy));
+      onLayoutChange?.({ sections: [{ id, box: { ...box, minHeight: newH } }] });
+    }
+    setResizing(null);
+  }, [resizing, onLayoutChange]);
+
+  return (
+    <div className={`panel-grid${editing ? ' panel-grid-editing' : ''}`} ref={gridRef}>
+      {sections.map((section, index) => {
+        const hasBox = !!section.box;
+        const spanClass = hasBox ? '' : `span-${sectionSpan(section, index, layout, design)}`;
+        const posClass = ['bottom-right', 'bottom-left'].includes(section.position) ? section.position : 'auto';
+        const cls = [
+          'panel-section',
+          spanClass,
+          `treatment-${sectionTreatment(section, index, design)}`,
+          `position-${posClass}`,
+          section.role ? `role-${section.role}` : '',
+          editing && dragSrc === index ? 'is-dragging' : '',
+          editing && dragOver === index && dragSrc !== index ? 'drag-over' : '',
+        ].filter(Boolean).join(' ');
+        return (
+          <section
+            id={section.id}
+            key={section.id}
+            className={cls}
+            style={getSectionStyle(section)}
+            aria-label={section.title || section.type}
+            draggable={editing}
+            onDragStart={editing ? (e) => onDragStart(e, index) : undefined}
+            onDragOver={editing ? (e) => onDragOver(e, index) : undefined}
+            onDrop={editing ? (e) => onDrop(e, index) : undefined}
+            onDragEnd={editing ? onDragEnd : undefined}
+          >
+            {editing && (
+              <div className="section-drag-handle" title="Arrastar para reposicionar">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="4" r="1.3"/><circle cx="11" cy="4" r="1.3"/>
+                  <circle cx="5" cy="8" r="1.3"/><circle cx="11" cy="8" r="1.3"/>
+                  <circle cx="5" cy="12" r="1.3"/><circle cx="11" cy="12" r="1.3"/>
+                </svg>
+              </div>
+            )}
+            <div className="site-section-marker" aria-hidden="true">
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              {roleLabel(section) && <b className="panel-section-role">{roleLabel(section)}</b>}
+              <i />
+            </div>
+            {section.takeaway && <p className="panel-section-takeaway">{safeRender(section.takeaway)}</p>}
+            <SectionRenderer section={section} data={gridData} />
+            {section.content?.description && <p className="panel-section-caption">{safeRender(section.content.description)}</p>}
+            {editing && (
+              <>
+                <div
+                  className="section-resize-x"
+                  title="Arrastar para redimensionar largura"
+                  onPointerDown={(e) => startResizeX(e, section, index)}
+                  onPointerMove={(e) => onResizeMove(e, 'x')}
+                  onPointerUp={(e) => onResizeUp(e, 'x')}
+                />
+                <div
+                  className="section-resize-y"
+                  title="Arrastar para redimensionar altura"
+                  onPointerDown={(e) => startResizeY(e, section)}
+                  onPointerMove={(e) => onResizeMove(e, 'y')}
+                  onPointerUp={(e) => onResizeUp(e, 'y')}
+                />
+                {section.box && (
+                  <button
+                    className="section-reset-box"
+                    title="Remover posição manual"
+                    onClick={() => onLayoutChange?.({ sections: [{ id: section.id, clear_box: true }] })}
+                    aria-label="Remover posição manual"
+                  >×</button>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
 }
 
 /* ─── Fallback View (legacy structure) ─────────────────────────────────── */

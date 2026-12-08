@@ -27,10 +27,13 @@ class PanelGenerationTests(unittest.TestCase):
         self.assertEqual(result.layout, '')
         self.assertIsNone(result.key_takeaway)
 
-    def test_prompt_marks_truncated_source(self):
-        prompt = main.build_extraction_prompt('x' * 15001, 'teste.txt', {})
-        self.assertIn('Somente o início', prompt)
-        self.assertNotIn('x' * 15001, prompt)
+    def test_prompt_preserves_full_document_without_truncation(self):
+        long_text = 'Inicio\n\n' + ('x' * 20000) + '\n\nFim exato do documento'
+        prompt = main.build_extraction_prompt(long_text, 'teste.txt', {})
+        self.assertIn('NA ÍNTEGRA', prompt)
+        self.assertIn('x' * 20000, prompt)
+        self.assertIn('Fim exato do documento', prompt)
+        self.assertNotIn('Somente o início', prompt)
 
     def test_upload_persists_design_and_removes_source(self):
         raw = json.dumps({'title': 'Resultado', 'layout': 'editorial',

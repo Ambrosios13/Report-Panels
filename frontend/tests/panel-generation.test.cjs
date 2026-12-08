@@ -16,6 +16,49 @@ require.extensions['.js'] = (module, filename) => {
 require.extensions['.css'] = () => {};
 const { normalizeSections, resolveLayout, sectionSpan, LAYOUTS, resolveDesign, sectionTreatment, DESIGN_OPTIONS } = require('../src/panelModel');
 
+test('saved raw CSV becomes structured data without changing source values', () => {
+  const { parseDelimitedText, numericCell, groupRecords } = require('../src/tabularData');
+  const csv = 'unidade;producao_kg;custo_brl\n"Norte; A";100;"12,50"\nSul;0;0';
+  const parsed = parseDelimitedText(csv);
+  assert.equal(parsed.data[0].unidade, 'Norte; A');
+  assert.equal(parsed.data[0].custo_brl, '12,50');
+  assert.equal(numericCell('1.234,50'), 1234.5);
+  assert.equal(numericCell(''), null);
+  assert.equal(numericCell('2026-01-01'), null);
+  assert.equal(parseDelimitedText('A paragraph, with commas.\nAnother sentence.\nMore words.'), null);
+  assert.equal(parseDelimitedText('a;b\n"multi\nline";2\nx;3').data[0].a, 'multi\nline');
+  const original = { sections: [{ type: 'narrative', content: { text: csv } }] };
+  const normalized = normalizeSections(original)[0];
+  assert.equal(normalized.type, 'table');
+  assert.equal(normalized.content.data[1].producao_kg, '0');
+  assert.equal(original.sections[0].content.text, csv);
+  assert.equal(groupRecords(parsed.data, 'unidade').reduce((sum, group) => sum + group.value, 0), 2);
+});
+
+test('data explorer paginates and sorts all records instead of truncating the base', () => {
+  const React = require('react');
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<div id="data-root"></div>');
+  global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
+  const { createRoot } = require('react-dom/client');
+  const Explorer = require('../src/components/DataExplorer').default;
+  const root = createRoot(document.getElementById('data-root'));
+  try {
+    React.act(() => root.render(React.createElement(Explorer, { headers: ['name', 'quantity'], rows: Array.from({ length: 23 }, (_, i) => ({ name: `Record ${i}`, quantity: i })) })));
+    assert.equal(document.querySelectorAll('tbody tr').length, 10);
+    React.act(() => document.querySelector('[aria-label="Próxima página"]').click());
+    assert.equal(document.querySelector('tbody tr td').textContent, 'Record 10');
+    React.act(() => document.querySelector('[aria-label="Próxima página"]').click());
+    assert.equal(document.querySelectorAll('tbody tr').length, 3);
+    React.act(() => document.querySelectorAll('th button')[1].click());
+    React.act(() => document.querySelectorAll('th button')[1].click());
+    assert.equal(document.querySelector('tbody tr td').textContent, 'Record 22');
+  } finally {
+    React.act(() => root.unmount()); dom.window.close();
+    delete global.window; delete global.document; delete global.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
 test('old saved panels recover event/list/score/gauge/radar structures without mutation', () => {
   const panel = { sections: [
     { type: 'timeline', content: { events: [{ date: '2024', title: 'Início' }] }, order: 3 },
@@ -102,7 +145,7 @@ test('layout selector changes composition without losing content and navigation 
       panels: { title: 'Documento', sections: [
         { type: 'narrative', title: 'Contexto', content: { text: 'Conteúdo preservado.' } },
         { type: 'list', title: 'Ações', content: { data: [{ text: 'Revisar' }] } },
-      ] }, theme: getTheme('corporate-clean'),
+      ] }, theme: getTheme('corporate-clean'), editing: true,
     })));
     const select = document.querySelector('select');
     for (const layout of Object.keys(LAYOUTS)) {
@@ -156,4 +199,37 @@ test('every identity option renders across all eight layouts without changing fa
       }
     }
   }
+});
+
+test('eight site families have distinct covers followed by the complete analysis', () => {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { JSDOM } = require('jsdom');
+  const Dashboard = require('../src/components/PanelDashboard').default;
+  const { getTheme } = require('../src/themes');
+  const { resolveFamily } = require('../src/panelModel');
+  const structures = { atlas: 'site-observatory', journal: 'site-newspaper', prism: 'site-mosaic-cover',
+    bulletin: 'site-briefing', chapters: 'site-journey-cover', gallery: 'site-exhibition', focus: 'site-poster', ledger: 'site-dossier' };
+  for (const [family, structure] of Object.entries(structures)) {
+    const panels = { title: 'Um título completo', introduction: 'Contexto integral. '.repeat(30),
+      key_takeaway: 'Conclusão preservada.', landing: { headline: 'O que mudou neste cenário?', teaser: 'Descubra as evidências.', topics: ['Contexto', 'Resultados'] }, design: { family }, sections: [
+        { type: 'narrative', title: 'Evidências', content: { text: 'Fato documental.' } },
+      ] };
+    const before = JSON.stringify(panels);
+    const dom = new JSDOM(renderToStaticMarkup(React.createElement(Dashboard, { panels, theme: getTheme('mono') })));
+    const doc = dom.window.document;
+    assert.ok(doc.querySelector(`.site-landing-${family} .${structure}`));
+    assert.equal(doc.querySelectorAll('h1').length, 1);
+    assert.equal(doc.querySelector('h1').textContent, panels.landing.headline);
+    assert.ok(doc.querySelector('.site-artwork'));
+    assert.ok(doc.querySelector('.site-cta[href="#panel-analysis"]'));
+    assert.equal(doc.querySelector('.site-landing').nextElementSibling.id, 'panel-analysis');
+    assert.ok(doc.querySelector('#panel-analysis').textContent.includes(panels.introduction));
+    assert.ok(doc.querySelector('#panel-analysis').textContent.includes('Fato documental.'));
+    assert.equal(JSON.stringify(panels), before);
+    assert.equal(resolveFamily(JSON.parse(before)), family);
+    dom.window.close();
+  }
+  assert.equal(resolveFamily({ layout: 'editorial' }), 'journal');
+  assert.equal(resolveFamily({ design: { family: 'invalid' }, layout: 'journey' }), 'chapters');
 });
